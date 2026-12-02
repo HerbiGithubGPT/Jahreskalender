@@ -1,0 +1,281 @@
+// ============================================================================
+// calc.js – Rechenteil des Jahreskalenders (ohne Oberfläche)
+// Feiertage, Jahreszeiten, Mondphasen, Kalenderwochen, Arbeitstage, Abwesenheiten.
+// Portiert aus den Excel-Makros (Modul1/Modul2 der Jahreskalender-V6.xlsb).
+// Alle Datumswerte sind Texte im Format JJJJ-MM-TT.
+// ============================================================================
+(function (root) {
+  'use strict';
+  const DAY = 86400000;
+  const pad = n => String(n).padStart(2, '0');
+  const iso = (y, m, d) => y + '-' + pad(m) + '-' + pad(d);
+  const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const toISO = t => { const d = new Date(t); return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); };
+  const addDays = (s, n) => toISO(parseISO(s) + n * DAY);
+  const dow = s => (new Date(parseISO(s)).getUTCDay() + 6) % 7;          // 0 = Montag … 6 = Sonntag
+  const diffDays = (a, b) => Math.round((parseISO(b) - parseISO(a)) / DAY);
+  const yearOf = s => +s.slice(0, 4);
+  const daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();   // m = 1..12
+  const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+  const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  const WD_LONG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+  const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  const FERIEN_TYPES = ['Winterferien', 'Osterferien', 'Pfingstferien', 'Sommerferien', 'Herbstferien', 'Weihnachtsferien'];
+  const BUNDESLAENDER = {
+    BW: 'Baden-Württemberg', BY: 'Bayern', BE: 'Berlin', BB: 'Brandenburg', HB: 'Bremen', HH: 'Hamburg', HE: 'Hessen',
+    MV: 'Mecklenburg-Vorpommern', NI: 'Niedersachsen', NW: 'Nordrhein-Westfalen', RP: 'Rheinland-Pfalz', SL: 'Saarland',
+    SN: 'Sachsen', ST: 'Sachsen-Anhalt', SH: 'Schleswig-Holstein', TH: 'Thüringen'
+  };
+
+  // Die 20 Feiertage, die je Profil "freier Tag" oder "Arbeitstag" sein können (wie im Blatt Profile).
+  const HOLIDAY_KEYS = ['Neujahr', 'Heilige Drei Könige', 'Rosenmontag', 'Karfreitag', 'Ostersonntag', 'Ostermontag',
+    'Tag der Arbeit, 1. Mai', 'Christi Himmelfahrt', 'Pfingstsonntag', 'Pfingstmontag', 'Fronleichnam', 'Mariä Himmelfahrt',
+    'Tag der Deutschen Einheit', 'Reformationstag', 'Allerheiligen', 'Buß- und Bettag', 'Heiligabend',
+    '1. Weihnachtstag', '2. Weihnachtstag', 'Silvester'];
+  const HOLIDAY_DEFAULT_FREE = ['Neujahr', 'Karfreitag', 'Ostersonntag', 'Ostermontag', 'Tag der Arbeit, 1. Mai', 'Christi Himmelfahrt',
+    'Pfingstsonntag', 'Pfingstmontag', 'Tag der Deutschen Einheit', '1. Weihnachtstag', '2. Weihnachtstag'];
+
+  // Ostersonntag (Gaußsche Osterformel, gregorianisch)
+  function easter(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+    return iso(y, month, day);
+  }
+  const lastSunday = (y, m) => { const s = iso(y, m, daysInMonth(y, m)); return addDays(s, -((dow(s) + 1) % 7)); };
+
+  // ---- Astronomie: Julianisches Datum -> lokales Datum/Uhrzeit (Europe/Berlin) ----
+  const fmtBerlin = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+  function jdToLocal(jd) {
+    const ms = (jd - 2440587.5) * DAY;
+    const p = {}; fmtBerlin.formatToParts(new Date(ms)).forEach(x => p[x.type] = x.value);
+    return { date: iso(+p.year, +p.month, +p.day), time: (p.hour === '24' ? '00' : p.hour) + ':' + p.minute };
+  }
+  const rad = x => x * Math.PI / 180;
+
+  // Jahreszeiten (Tagundnachtgleichen, Sonnenwenden) nach Meeus, Kap. 27
+  const SEASON_TERMS = [[485, 324.96, 1934.136], [203, 337.23, 32964.467], [199, 342.08, 20.186], [182, 27.85, 445267.112],
+    [156, 73.14, 45036.886], [136, 171.52, 22518.443], [77, 222.54, 65928.934], [74, 296.72, 3034.906], [70, 243.58, 9037.513],
+    [58, 119.81, 33718.147], [52, 297.17, 150.678], [50, 21.02, 2281.226], [45, 247.54, 29929.562], [44, 325.15, 31555.956],
+    [29, 60.93, 4443.417], [18, 155.12, 67555.328], [17, 288.79, 4562.452], [16, 198.04, 62894.029], [14, 199.76, 31436.921],
+    [12, 95.39, 14577.848], [12, 287.11, 31931.756], [12, 320.81, 34777.259], [9, 227.73, 1222.114], [8, 15.45, 16859.074]];
+  function seasonJD(year, which) {
+    const Y = (year - 2000) / 1000;
+    const base = [
+      2451623.80984 + 365242.37404 * Y + 0.05169 * Y * Y - 0.00411 * Y ** 3 - 0.00057 * Y ** 4,
+      2451716.56767 + 365241.62603 * Y + 0.00325 * Y * Y + 0.00888 * Y ** 3 - 0.00030 * Y ** 4,
+      2451810.21715 + 365242.01767 * Y - 0.11575 * Y * Y + 0.00337 * Y ** 3 + 0.00078 * Y ** 4,
+      2451900.05952 + 365242.74049 * Y - 0.06223 * Y * Y - 0.00823 * Y ** 3 + 0.00032 * Y ** 4][which];
+    const T = (base - 2451545) / 36525, W = 35999.373 * T - 2.47;
+    const L = 1 + 0.0334 * Math.cos(rad(W)) + 0.0007 * Math.cos(rad(2 * W));
+    const S = SEASON_TERMS.reduce((s, [a, b, c]) => s + a * Math.cos(rad(b + c * T)), 0);
+    return base + 0.00001 * S / L - 69 / 86400;   // TT -> UT (ca. 69 s)
+  }
+
+  // Mondphasen (Neumond k ganzzahlig, Vollmond k + 0,5) – wie MoonPhaseTime im Excel-Code
+  function moonPhaseJD(k) {
+    const t = k / 1236.85, sin = x => Math.sin(rad(x));
+    let m = 359.2242 + 29.10535608 * k - 0.0000333 * t * t - 0.00000347 * t ** 3;
+    let m1 = 306.0253 + 385.81691806 * k + 0.0107306 * t * t + 0.00001236 * t ** 3;
+    let f = 21.2964 + 390.67050646 * k - 0.0016528 * t * t - 0.00000239 * t ** 3;
+    m %= 360; m1 %= 360; f %= 360;
+    let jd = 2415020.75933 + 29.53058868 * k + 0.0001178 * t * t - 0.000000155 * t ** 3 + 0.00033 * sin(166.56 + 132.87 * t - 0.009173 * t * t);
+    jd += (0.1734 - 0.000393 * t) * sin(m) + 0.0021 * sin(2 * m) - 0.4068 * sin(m1) + 0.0161 * sin(2 * m1) - 0.0004 * sin(3 * m1)
+      + 0.0104 * sin(2 * f) - 0.0051 * sin(m + m1) - 0.0074 * sin(m - m1) + 0.0004 * sin(2 * f + m) - 0.0004 * sin(2 * f - m)
+      - 0.0006 * sin(2 * f + m1) + 0.0010 * sin(2 * f - m1) + 0.0005 * sin(m + 2 * m1);
+    return jd;
+  }
+  function moonPhases(year) {
+    const out = [];
+    const k0 = Math.floor((year - 1900) * 12.3685) - 2;
+    for (let k = k0; k < k0 + 16; k += 0.5) {
+      const r = jdToLocal(moonPhaseJD(k));
+      if (yearOf(r.date) === year) out.push({ date: r.date, time: r.time, full: k % 1 !== 0 });
+    }
+    return out;
+  }
+
+  // Kalenderwoche nach ISO 8601
+  function isoWeek(s) {
+    const t = parseISO(s), d = (new Date(t).getUTCDay() + 6) % 7;
+    const thu = t + (3 - d) * DAY, y = new Date(thu).getUTCFullYear();
+    return 1 + Math.floor((thu - Date.UTC(y, 0, 1)) / DAY / 7);
+  }
+
+  // Liste aller Fest-, Feier- und Gedenktage sowie Jahreszeiten eines Jahres.
+  // kind: 'feiertag' (einstellbar frei/Arbeitstag), 'gedenktag', 'jahreszeit'
+  function holidays(y, freeMap) {
+    const E = easter(y), dec25 = iso(y, 12, 25);
+    const adv4 = addDays(dec25, -(dow(dec25) + 1));
+    const oct1 = iso(y, 10, 1);
+    const mayFirstSun = addDays(iso(y, 5, 1), (6 - dow(iso(y, 5, 1)) + 7) % 7);
+    const L = [];
+    const F = (date, key, label) => L.push({ date, name: label || key, key, kind: 'feiertag' });
+    const G = (date, name) => L.push({ date, name, kind: 'gedenktag' });
+    const J = (date, name, time) => L.push({ date, name, kind: 'jahreszeit', time });
+    F(iso(y, 1, 1), 'Neujahr'); F(iso(y, 1, 6), 'Heilige Drei Könige');
+    G(addDays(E, -52), 'Weiberfastnacht'); F(addDays(E, -48), 'Rosenmontag'); G(iso(y, 2, 14), 'Valentinstag');
+    G(addDays(E, -7), 'Palmsonntag'); F(addDays(E, -2), 'Karfreitag'); F(E, 'Ostersonntag'); F(addDays(E, 1), 'Ostermontag');
+    G(iso(y, 4, 30), 'Walpurgisnacht'); F(iso(y, 5, 1), 'Tag der Arbeit, 1. Mai', 'Tag der Arbeit');
+    G(iso(y, 5, 11), 'Eisheiligen'); G(addDays(mayFirstSun, 7), 'Muttertag');
+    F(addDays(E, 39), 'Christi Himmelfahrt'); G(addDays(E, 39), 'Vatertag');
+    F(addDays(E, 49), 'Pfingstsonntag'); F(addDays(E, 50), 'Pfingstmontag'); F(addDays(E, 60), 'Fronleichnam');
+    J(iso(y, 6, 4), 'Schafskälte'); G(iso(y, 6, 27), 'Siebenschläfer');
+    F(iso(y, 8, 15), 'Mariä Himmelfahrt'); F(iso(y, 10, 3), 'Tag der Deutschen Einheit', 'Tag d. Deutsch. Einh.');
+    G(addDays(oct1, (6 - dow(oct1) + 7) % 7), 'Erntedankfest');
+    F(iso(y, 10, 31), 'Reformationstag'); G(iso(y, 10, 31), 'Halloween');
+    F(iso(y, 11, 1), 'Allerheiligen'); G(iso(y, 11, 2), 'Allerseelen'); G(iso(y, 11, 11), 'St. Martin');
+    G(addDays(adv4, -35), 'Volkstrauertag'); F(addDays(adv4, -32), 'Buß- und Bettag', 'Buß- u. Bettag'); G(addDays(adv4, -28), 'Totensonntag');
+    G(addDays(adv4, -21), '1. Advent'); G(addDays(adv4, -14), '2. Advent'); G(addDays(adv4, -7), '3. Advent'); G(adv4, '4. Advent');
+    G(iso(y, 12, 6), 'Nikolaus'); F(iso(y, 12, 24), 'Heiligabend');
+    F(dec25, '1. Weihnachtstag', '1.Weihnachtstag'); F(iso(y, 12, 26), '2. Weihnachtstag', '2.Weihnachtstag'); F(iso(y, 12, 31), 'Silvester');
+    J(lastSunday(y, 3), 'Beginn Sommerzeit'); J(lastSunday(y, 10), 'Ende Sommerzeit');
+    ['Frühlingsanfang', 'Sommeranfang', 'Herbstanfang', 'Winteranfang'].forEach((n, i) => {
+      const r = jdToLocal(seasonJD(y, i)); J(r.date, n, r.time);
+    });
+    L.forEach(h => { if (h.kind === 'feiertag') h.free = freeMap ? !!freeMap[h.key] : HOLIDAY_DEFAULT_FREE.includes(h.key); });
+    return L.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  }
+
+  // Termin in einem Jahr: liefert {from,to} (auf das Jahr verschoben bei "jährlich") oder null
+  function terminInYear(t, y) {
+    const len = Math.max(0, diffDays(t.from, t.to || t.from));
+    const res = [];
+    if (t.repeat === 'jährlich') {
+      for (const yy of [y - 1, y]) {
+        let md = t.from.slice(5);
+        if (md === '02-29' && !isLeap(yy)) md = '02-28';
+        const from = yy + '-' + md, to = addDays(from, len);
+        if (yearOf(to) >= y && yearOf(from) <= y && (yy === y || yearOf(to) === y)) res.push({ from, to });
+      }
+    } else if (yearOf(t.from) <= y && yearOf(t.to || t.from) >= y) res.push({ from: t.from, to: t.to || t.from });
+    return res;
+  }
+
+  function birthdayInYear(b, y) {
+    let md = b.date.slice(5);
+    if (md === '02-29' && !isLeap(y)) md = '02-28';
+    return { date: y + '-' + md, age: y - yearOf(b.date) };
+  }
+
+  // Ferienzeiträume, die das Jahr y berühren (inkl. Weihnachtsferien des Vorjahres)
+  function ferienRanges(ferienBL, y) {
+    const out = [];
+    if (!ferienBL) return out;
+    [y - 1, y].forEach(yy => {
+      const f = ferienBL[String(yy)]; if (!f) return;
+      FERIEN_TYPES.forEach(t => {
+        const r = f[t]; if (!r || !r[0]) return;
+        const from = r[0], to = r[1] || r[0];
+        if (yearOf(to) >= y && yearOf(from) <= y) out.push({ type: t, from, to, year: yy });
+      });
+    });
+    return out;
+  }
+
+  // Tagestyp: Arbeitstag ja/nein (Wochentag-Einstellung, freie Feiertage, Termine mit Art des Tages)
+  function workdayMap(y, prof, hols) {
+    const map = {};
+    const freeHol = new Set(hols.filter(h => h.kind === 'feiertag' && h.free).map(h => h.date));
+    for (let s = iso(y, 1, 1); yearOf(s) === y; s = addDays(s, 1)) map[s] = !!prof.weekdays[dow(s)] && !freeHol.has(s);
+    (prof.termine || []).forEach(t => {
+      if (t.art !== 'freier Tag' && t.art !== 'Arbeitstag') return;
+      terminInYear(t, y).forEach(r => {
+        for (let s = r.from; s <= r.to; s = addDays(s, 1)) if (s in map) map[s] = t.art === 'Arbeitstag';
+      });
+    });
+    return map;
+  }
+
+  // Abwesenheiten: zählt Arbeitstage je Eintrag innerhalb des Jahres
+  function absenceStats(y, prof, work) {
+    const reasons = prof.reasons;
+    return (prof.persons || []).map(p => {
+      const byReason = {}; reasons.forEach(r => byReason[r] = 0);
+      const entries = (p.entries || []).map(e => {
+        let days = 0, from = e.from < iso(y, 1, 1) ? iso(y, 1, 1) : e.from, to = (e.to || e.from) > iso(y, 12, 31) ? iso(y, 12, 31) : (e.to || e.from);
+        for (let s = from; s <= to; s = addDays(s, 1)) if (work[s]) days++;
+        const inYear = from <= to;
+        if (inYear) byReason[e.reason] = (byReason[e.reason] || 0) + days;
+        return Object.assign({}, e, { days: inYear ? days : 0, inYear });
+      });
+      const urlaub = byReason[reasons[0]] || 0;
+      const total = Object.values(byReason).reduce((a, b) => a + b, 0);
+      return { person: p, entries, byReason, urlaub, other: total - urlaub, total, rest: (+p.days || 0) - urlaub };
+    });
+  }
+
+  // Überschneidungen der Abwesenheiten einer Person finden (Index-Paare)
+  function overlaps(entries, skip) {
+    const res = [];
+    entries.forEach((a, i) => entries.forEach((b, j) => {
+      if (j <= i || i === skip || j === skip) return;
+      if (a.from <= (b.to || b.from) && b.from <= (a.to || a.from)) res.push([i, j]);
+    }));
+    return res;
+  }
+
+  // Alle Einträge eines Tages zusammenstellen (für Kalender und Jahresliste)
+  function buildYear(y, prof, ferienAll) {
+    const show = prof.show || {};
+    const hols = holidays(y, prof.holidays);
+    const work = workdayMap(y, prof, hols);
+    const days = {};
+    for (let s = iso(y, 1, 1); yearOf(s) === y; s = addDays(s, 1))
+      days[s] = { date: s, top: [], mid: [], bot: [], items: [], work: work[s], holidayFree: false, ferien: null, abs: [], kw: null, moon: null };
+    const add = (date, line, item) => { const d = days[date]; if (!d) return; if (line) d[line].push(item); d.items.push(item); };
+
+    hols.forEach(h => {
+      if (h.kind === 'jahreszeit') { if (show.jahreszeiten !== false) add(h.date, 'bot', { type: 'jahreszeit', text: h.name, time: h.time }); return; }
+      if (show.feiertage === false) return;
+      const it = { type: h.kind, text: h.name, free: !!h.free };
+      add(h.date, 'top', it);
+      if (h.free && days[h.date]) days[h.date].holidayFree = true;
+    });
+    const fb = ferienAll && ferienAll[prof.bundesland];
+    const fr = ferienRanges(fb, y);
+    if (show.ferien !== false) fr.forEach(r => {
+      const short = r.type.replace('ferien', 'f.');
+      for (let s = r.from; s <= r.to; s = addDays(s, 1)) if (days[s]) days[s].ferien = r.type;
+      add(r.from, 'bot', { type: 'ferien', text: r.type + (r.from === r.to ? '' : ' Beginn') });
+      if (r.to !== r.from) add(r.to, 'bot', { type: 'ferien', text: short + ' Ende' });
+    });
+    if (show.geburtstage !== false) (prof.birthdays || []).forEach(b => {
+      const r = birthdayInYear(b, y); if (r.age < 0) return;
+      add(r.date, 'mid', { type: 'geburtstag', text: (b.short || b.name) + (r.age > 0 ? '(' + r.age + ')' : ''), name: b.name, age: r.age, born: b.date });
+    });
+    if (show.termine !== false) (prof.termine || []).forEach(t => {
+      terminInYear(t, y).forEach(r => {
+        const label = t.short || t.name;
+        if (days[r.from]) add(r.from, 'mid', { type: 'termin', text: label, name: t.name, from: r.from, to: r.to, art: t.art });
+        else add(iso(y, 1, 1), 'mid', { type: 'termin', text: label + ' (Forts.)', name: t.name, from: r.from, to: r.to, art: t.art });
+        if (r.to !== r.from && days[r.to]) add(r.to, null, { type: 'termin', text: label + ' Ende', name: t.name + ' (Ende)', from: r.from, to: r.to, art: t.art });
+        for (let s = addDays(r.from, 1); s < r.to; s = addDays(s, 1)) if (days[s]) days[s].items.push({ type: 'termin', text: label + ' (läuft)', name: t.name, from: r.from, to: r.to, art: t.art, cont: true });
+      });
+    });
+    if (show.mond !== false) moonPhases(y).forEach(m => { const d = days[m.date]; if (d) { d.moon = m; d.items.push({ type: 'mond', text: (m.full ? 'Vollmond' : 'Neumond') + ' ' + m.time + ' Uhr' }); } });
+    if (show.kw !== false) Object.values(days).forEach(d => { if (dow(d.date) === 0 || d.date.endsWith('-01-01')) d.kw = isoWeek(d.date); });
+    const stats = absenceStats(y, prof, work);
+    if (show.abwesenheit !== false) stats.forEach((st, pi) => st.entries.forEach(e => {
+      for (let s = e.from; s <= (e.to || e.from); s = addDays(s, 1)) if (days[s]) {
+        days[s].abs.push({ pi, reason: e.reason, color: st.person.color, name: st.person.name, ri: Math.max(0, prof.reasons.indexOf(e.reason)) });
+      }
+    }));
+    const workdays = Object.values(work).filter(Boolean).length;
+    const total = Object.keys(work).length;
+    return { year: y, days, hols, ferien: fr, stats, workdays, freedays: total - workdays, total };
+  }
+
+  const fmt = {
+    de: s => s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4) : '',
+    deShort: s => s ? WD[dow(s)] + ' ' + s.slice(8, 10) + '.' + s.slice(5, 7) + '.' : '',
+    deLong: s => WD_LONG[dow(s)] + ', ' + s.slice(8, 10) + '. ' + MONTHS[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4)
+  };
+
+  const api = { DAY, iso, parseISO, toISO, addDays, dow, diffDays, yearOf, daysInMonth, isLeap, WD, WD_LONG, MONTHS,
+    FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, easter, holidays, moonPhases, seasonJD, jdToLocal,
+    isoWeek, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
+  if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
+})(typeof window !== 'undefined' ? window : globalThis);
