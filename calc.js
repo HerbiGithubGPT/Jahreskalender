@@ -248,11 +248,15 @@
     });
     if (show.termine !== false) (prof.termine || []).forEach(t => {
       terminInYear(t, y).forEach(r => {
+        // Wie in Excel: der Termin steht an JEDEM Tag seines Zeitraums im Kalender.
+        // Nur der erste Tag im Jahr zählt für die Jahresliste (cont = Folgetag).
         const label = t.short || t.name;
-        if (days[r.from]) add(r.from, 'mid', { type: 'termin', text: label, name: t.name, from: r.from, to: r.to, art: t.art });
-        else add(iso(y, 1, 1), 'mid', { type: 'termin', text: label + ' (Forts.)', name: t.name, from: r.from, to: r.to, art: t.art });
-        if (r.to !== r.from && days[r.to]) add(r.to, null, { type: 'termin', text: label + ' Ende', name: t.name + ' (Ende)', from: r.from, to: r.to, art: t.art });
-        for (let s = addDays(r.from, 1); s < r.to; s = addDays(s, 1)) if (days[s]) days[s].items.push({ type: 'termin', text: label + ' (läuft)', name: t.name, from: r.from, to: r.to, art: t.art, cont: true });
+        let first = true;
+        for (let s = r.from; s <= r.to; s = addDays(s, 1)) {
+          if (!days[s]) continue;
+          add(s, 'mid', { type: 'termin', text: label, name: t.name, from: r.from, to: r.to, art: t.art, cont: !first });
+          first = false;
+        }
       });
     });
     if (show.mond !== false) moonPhases(y).forEach(m => { const d = days[m.date]; if (d) { d.moon = m; d.items.push({ type: 'mond', text: (m.full ? 'Vollmond' : 'Neumond') + ' ' + m.time + ' Uhr' }); } });
