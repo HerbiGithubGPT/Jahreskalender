@@ -67,7 +67,7 @@
       const dateW = Math.min(colW * 0.26, 22);
       const fsDate = Math.min(rowH * 0.36, 7.5);
       const fsText = Math.min(rowH * 0.33, half ? 7.2 : 6);
-      const ferW = Math.max(1.6, colW * 0.025);
+      const ferW = Math.max(3.5, colW * 0.07);   // Breite Ferienstreifen (inkl. 0,3 pt Abstand zur Monatslinie)
 
       // Titel
       font('bold', 13); doc.setTextColor(0, 0, 0);
@@ -90,7 +90,7 @@
           else if (wd === 5 || !prof.weekdays[wd]) bg = colors.sat;
           if (bg) { fill(bg); rect(x0, y0, dateW, rowH, 'F'); }
           // Ferienstreifen rechts
-          if (d.ferien) { fill(colors.ferien); rect(x0 + colW - ferW, y0, ferW, rowH, 'F'); }
+          if (d.ferien) { fill(colors.ferien); rect(x0 + colW - ferW, y0, ferW - 0.3, rowH, 'F'); }
           // Abwesenheiten als schmale Balken links vom Ferienstreifen
           const absW = Math.max(1.4, colW * 0.02);
           d.abs.forEach((a, i) => { fill(a.color || '#888888'); rect(x0 + colW - ferW - (i + 1) * (absW + 0.4), y0 + rowH * 0.12, absW, rowH * 0.76, 'F'); });
