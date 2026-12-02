@@ -34,7 +34,7 @@
     const colors = Object.assign({ sat: '#d6e4f5', sun: '#8eb4e3', holiday: '#e6b8b7', ferien: '#92d899', line: '#9a9a9a' }, prof.colors || {});
     // Grundmaße in A4-Punkten (werden mit k skaliert)
     const W = half ? 595.28 : 841.89, H = half ? 841.89 : 595.28;
-    const M = 14, TITLE_H = 20, HEAD_H = 12, FOOT_H = 40;
+    const M = 8, TITLE_H = 14, HEAD_H = 12, FOOT_H = 40;   // Rand 8 pt ≈ 2,8 mm
 
     // kleine Helfer, die alles mit k multiplizieren
     const fill = c => doc.setFillColor(...hexToRgb(c));
@@ -70,7 +70,7 @@
       const ferW = Math.max(3.5, colW * 0.07);   // Breite Ferienstreifen (inkl. 0,3 pt Abstand zur Monatslinie)
 
       // Titel
-      font('bold', 13); doc.setTextColor(0, 0, 0);
+      font('bold', 9.5); doc.setTextColor(0, 0, 0);
       text(title + (half ? (pi === 0 ? '  (Januar – Juni)' : '  (Juli – Dezember)') : ''), M, M + TITLE_H / 2);
 
       for (let c = 0; c < nCols; c++) {
