@@ -196,8 +196,7 @@
           st.entries.forEach(e => {
             if (!e.inYear) return;
             const to = e.to || e.from;
-            const text = st.person.name + (e.comment ? '\n' + e.comment : '') + '\n' + e.reason + ': ' + e.days + (e.days === 1 ? ' Arbeitstag' : ' Arbeitstage') +
-              '\n' + C.fmt.deShort(e.from) + e.from.slice(0, 4) + ' - ' + C.fmt.deShort(to) + to.slice(0, 4);
+            const text = C.absenceTip(st.person.name, e);
             for (let m = m0 + 1; m <= m1; m++) {
               const ms = C.iso(Y.year, m, 1), me = C.iso(Y.year, m, C.daysInMonth(Y.year, m));
               if (e.from > me || to < ms) continue;

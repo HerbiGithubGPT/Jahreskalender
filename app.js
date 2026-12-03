@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.9';
+  const APP_VERSION = '1.0.10';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -165,7 +165,7 @@
     let h = '';
     for (let k = 0; k <= max; k++) {
       const a = d.abs.find(x => act.indexOf(x.pi) === k);
-      h += a ? `<i style="background:${esc(a.color)}" title="${esc(a.name + ': ' + a.reason + (a.comment ? ' – ' + a.comment : '') + '\n' + dateDE(a.from) + ' – ' + dateDE(a.to))}"></i>` : '<i></i>';
+      h += a ? `<i style="background:${esc(a.color)}" title="${esc(C.absenceTip(a.name, a))}"></i>` : '<i></i>';
     }
     return h;
   }

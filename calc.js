@@ -267,13 +267,20 @@
       for (let s = e.from; s <= (e.to || e.from); s = addDays(s, 1)) if (days[s]) {
         days[s].abs.push({ pi, reason: e.reason, comment: e.comment || '', from: e.from, to: e.to || e.from, color: st.person.color, name: st.person.name, ri: Math.max(0, prof.reasons.indexOf(e.reason)) });
         // Kommentar (z. B. "Urlaub Dubai 2027") steht am ersten Tag als Text im Kalender
-        if (first && e.comment) add(s, 'mid', { type: 'abwesenheit', text: e.comment, name: st.person.name });
+        if (first && e.comment) { const n = diffDays(e.from, e.to || e.from) + 1; add(s, 'mid', { type: 'abwesenheit', text: e.comment + ' / ' + n + (n === 1 ? ' Tag' : ' Tage'), name: st.person.name }); }
         first = false;
       }
     }));
     const workdays = Object.values(work).filter(Boolean).length;
     const total = Object.keys(work).length;
     return { year: y, days, hols, ferien: fr, stats, workdays, freedays: total - workdays, total };
+  }
+
+  // Kommentartext einer Abwesenheit, z. B. "Van. und Herb. Urlaub: Dubai 2027\n08.02.2027 - 21.02.2027 / 14 Tage"
+  function absenceTip(name, e) {
+    const to = e.to || e.from, n = diffDays(e.from, to) + 1;
+    const d = x => x.slice(8, 10) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4);
+    return name + ': ' + (e.comment || e.reason) + '\n' + d(e.from) + (to !== e.from ? ' - ' + d(to) : '') + ' / ' + n + (n === 1 ? ' Tag' : ' Tage');
   }
 
   const fmt = {
@@ -284,6 +291,6 @@
 
   const api = { DAY, iso, parseISO, toISO, addDays, dow, diffDays, yearOf, daysInMonth, isLeap, WD, WD_LONG, MONTHS,
     FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, easter, holidays, moonPhases, seasonJD, jdToLocal,
-    isoWeek, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
+    isoWeek, absenceTip, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);
