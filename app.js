@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.11';
+  const APP_VERSION = '1.0.12';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -468,6 +468,13 @@
     $('#dReset').onclick = () => { if (!confirmBox('Wirklich ALLE Profile und Einträge in diesem Browser löschen? Vorher am besten exportieren.')) return; data = normalize(null); ferienUser = {}; store(KEY_FERIEN, ferienUser); commit('Alles gelöscht.'); };
   }
   function download(name, blob) {
+    // In der Android-App: Datei über die App-Schnittstelle in Download/Jahreskalender speichern
+    if (window.AndroidApp && window.AndroidApp.saveFile) {
+      const r = new FileReader();
+      r.onload = () => window.AndroidApp.saveFile(name, blob.type || 'application/octet-stream', String(r.result).split(',')[1]);
+      r.readAsDataURL(blob);
+      return;
+    }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
@@ -531,6 +538,15 @@
     document.body.dataset.tab = ui.tab;
     ({ kalender: renderKalender, liste: renderListe, abwesenheit: renderAbwesenheit, eingaben: renderEingaben, einstellungen: renderEinstellungen })[ui.tab]();
   }
+  // Android-App: Zurück-Taste und Drucken
+  window.__androidBack = function () {
+    const dlg = $('#dlg');
+    if (dlg.open) { dlg.close(); return true; }
+    if (ui.tab !== 'kalender') { ui.tab = 'kalender'; saveUI(); render(); window.scrollTo(0, 0); return true; }
+    return false;
+  };
+  if (window.AndroidApp && window.AndroidApp.print) window.print = () => window.AndroidApp.print(document.title);
+
   function init() {
     $$('.tabs button').forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; saveUI(); render(); window.scrollTo(0, 0); });
     $('#yPrev').onclick = () => { data.year--; commit(); autoFerien(); };
