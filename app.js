@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.13';
+  const APP_VERSION = '1.0.14';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -447,7 +447,7 @@
         <p class="small">Deine Einträge liegen nur in diesem Browser auf diesem Gerät. Mit „Exportieren“ erhältst du eine Sicherungsdatei, die du auf einem anderen Gerät mit „Importieren“ einlesen kannst.</p>
         <div class="btnrow"><button class="btn primary" id="dExp">Daten exportieren</button><button class="btn" id="dImp">Daten importieren</button><input type="file" id="dFile" accept=".json,application/json" hidden>
         <button class="btn danger" id="dReset">Alles löschen</button></div></section>
-      <p class="small muted">Jahreskalender Web ${APP_VERSION}</p>`;
+      <p class="small muted">Jahreskalender Web ${APP_VERSION} · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>`;
     const set = (id, fn) => { $(id).onchange = e => { fn(e.target.value.trim()); commit(); }; };
     set('#pName', v => p.name = v || 'Profil'); set('#pTitle', v => p.title = v); set('#pLeg1', v => p.legend[0] = v); set('#pLeg2', v => p.legend[1] = v);
     $$('[data-show]').forEach(c => c.onchange = () => { p.show[c.dataset.show] = c.checked; commit(); });
