@@ -5,12 +5,13 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.14';
+  const APP_VERSION = '1.0.15';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const PERSON_COLORS = ['#e8743b', '#3b7de8', '#2fa36b', '#a855c7', '#d4a017', '#d6457a', '#1fa3a3', '#7a6a58'];
+  const FERIEN_KURZ = { Winterferien: 'Winter', Osterferien: 'Ostern', Pfingstferien: 'Pfingsten', Sommerferien: 'Sommer', Herbstferien: 'Herbst', Weihnachtsferien: 'Weihnachten' };
   const DEFAULT_COLORS = { sat: '#d6e4f5', sun: '#8eb4e3', holiday: '#e6b8b7', ferien: '#92d899' };
   const SHOW_LABELS = { feiertage: 'Fest-, Feier- und Gedenktage', ferien: 'Schulferien', geburtstage: 'Geburtstage', jahreszeiten: 'Jahreszeiten, Sommerzeit',
     kw: 'Kalenderwochen', mond: 'Mondphasen', termine: 'Termine', abwesenheit: 'Abwesenheit (Urlaub, krank …)' };
@@ -174,7 +175,7 @@
     const p = prof();
     const fer = C.FERIEN_TYPES.map(t => {
       const r = Y.ferien.filter(f => f.type === t && f.year === data.year);
-      return `<div><b>${t.replace('ferien', '')}</b><span>${r.length ? r.map(f => C.fmt.deShort(f.from) + ' – ' + C.fmt.deShort(f.to)).join(', ') : '–'}</span></div>`;
+      return `<div><b>${FERIEN_KURZ[t] || t}</b><span>${r.length ? r.map(f => C.fmt.deShort(f.from) + ' – ' + C.fmt.deShort(f.to)).join(', ') : '–'}</span></div>`;
     }).join('');
     const pers = Y.stats.filter(s => s.entries.some(e => e.inYear)).map(s => `<span class="pl"><i style="background:${esc(s.person.color)}"></i>${esc(s.person.name)} <b title="genommene Urlaubstage / Urlaubstage im Jahr">${s.urlaub}/${s.person.days}</b></span>`).join('');
     return `<div class="kalFoot">
