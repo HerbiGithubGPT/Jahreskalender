@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.3';
+  const APP_VERSION = '1.0.4';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -129,7 +129,7 @@
             <div class="dn ${dayClass(d)}"><b>${String(dd).padStart(2, '0')} ${C.WD[C.dow(s)]}</b>${d.kw ? `<i>${d.kw}.KW</i>` : ''}</div>
             <div class="tx">${lines.slice(0, 3).map(l => `<div>${esc(l)}</div>`).join('')}${lines.length > 3 ? `<div class="more">+${lines.length - 3}</div>` : ''}</div>
             ${d.moon ? `<span class="moon">${d.moon.full ? '○' : '●'}</span>` : ''}
-            <div class="abs">${d.abs.map(a => `<i style="background:${esc(a.color)}" title="${esc(a.name + ': ' + a.reason)}"></i>`).join('')}</div></div>`;
+            <div class="abs">${absSlots(d)}</div></div>`;
         }
         body += '</div>';
       }
@@ -156,6 +156,18 @@
       $('#mNext').onclick = () => { if (ui.month === 12) { ui.month = 1; data.year++; save(); rebuild(); } else ui.month++; saveUI(); render(); };
     }
     $$('[data-d]', $('#main')).forEach(el => el.onclick = () => dayDialog(el.dataset.d));
+  }
+  // feste Spur je Person, damit die Balken über mehrere Tage durchgehend sind
+  function absSlots(d) {
+    if (!d.abs.length) return '';
+    const act = Y.stats.map((st, i) => st.entries.some(e => e.inYear) ? i : -1).filter(i => i >= 0);
+    const max = Math.max(...d.abs.map(a => act.indexOf(a.pi)));
+    let h = '';
+    for (let k = 0; k <= max; k++) {
+      const a = d.abs.find(x => act.indexOf(x.pi) === k);
+      h += a ? `<i style="background:${esc(a.color)}" title="${esc(a.name + ': ' + a.reason)}"></i>` : '<i></i>';
+    }
+    return h;
   }
   function todayISO() { const t = new Date(); return C.iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
   function kalFooter() {

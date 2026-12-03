@@ -44,7 +44,7 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .mcol { border-left: 1px solid #000; }
 .mcol:first-child { border-left: 0; }
 .mhead { text-align: center; font-weight: 700; font-size: 15px; padding: 3px 0; border-bottom: 1px solid #000; }
-.day { position: relative; display: flex; height: 36px; border-bottom: 1px solid #c9ced4; cursor: pointer; overflow: hidden; }
+.day { position: relative; display: flex; height: 36px; border-bottom: 1px solid #c9ced4; cursor: pointer; }
 .day:hover { background: #fff8e1; }
 .day.empty { background: #f2f2f2; cursor: default; }
 .day.today { outline: 2px solid #f0b429; outline-offset: -2px; z-index: 1; }
@@ -52,14 +52,14 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .day .dn b { display: block; white-space: nowrap; }
 .day .dn i { font-style: normal; font-size: 9px; color: #333; }
 .dn.sat { background: var(--sat); } .dn.sun { background: var(--sun); } .dn.hol { background: var(--hol); }
-.day .tx { flex: 1; min-width: 0; padding: 1px 3px; font-size: 10px; line-height: 1.12; display: flex; flex-direction: column; justify-content: center; }
+.day .tx { flex: 1; min-width: 0; overflow: hidden; padding: 1px 3px; font-size: 10px; line-height: 1.12; display: flex; flex-direction: column; justify-content: center; }
 .day .tx div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .day .tx .more { color: var(--blue2); font-weight: 600; }
 .day.fer { box-shadow: inset -8px 0 0 var(--fer); }
 .day .moon { right: 11px !important; }
 .day .moon { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); font-size: 10px; }
-.day .abs { display: flex; gap: 1px; padding: 4px 9px 4px 0; }
-.day .abs i { width: 3px; border-radius: 1px; }
+.day .abs { display: flex; gap: 2px; padding: 0 9px 0 0; }
+.day .abs i { width: 5px; margin-bottom: -1px; position: relative; z-index: 2; }
 .kalFoot { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 12px; align-items: flex-start; }
 .ferTab h3 { font-size: 14px; margin: 0 0 6px; }
 .ferGrid { display: grid; grid-template-columns: repeat(6, auto); border: 1px solid #000; font-size: 12px; }

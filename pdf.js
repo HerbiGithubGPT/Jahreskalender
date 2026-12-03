@@ -67,6 +67,7 @@
       const dateW = Math.min(colW * 0.26, 22);
       const fsDate = Math.min(rowH * 0.36, 7.5);
       const fsText = Math.min(rowH * 0.33, half ? 7.2 : 6);
+      const activeP = Y.stats.map((st, i) => st.entries.some(e => e.inYear) ? i : -1).filter(i => i >= 0);
       const ferW = Math.max(3.5, colW * 0.07);   // Breite Ferienstreifen (inkl. 0,3 pt Abstand zur Monatslinie)
 
       // Titel
@@ -92,9 +93,15 @@
           // Ferienstreifen rechts
           if (d.ferien) { fill(colors.ferien); rect(x0 + colW - ferW, y0, ferW - 0.3, rowH, 'F'); }
           // Abwesenheiten als schmale Balken links vom Ferienstreifen
-          const absW = Math.max(1.4, colW * 0.02);
-          d.abs.forEach((a, i) => { fill(a.color || '#888888'); rect(x0 + colW - ferW - (i + 1) * (absW + 0.4), y0 + rowH * 0.12, absW, rowH * 0.76, 'F'); });
-          const absSpace = d.abs.length ? d.abs.length * (absW + 0.4) + 0.6 : 0;
+          // Abwesenheiten: durchgehende Balken (oben/unten bis an die Nachbartage), feste Spur je Person
+          const absW = Math.max(2.2, colW * 0.04), absGap = 0.6;
+          let slots = 0;
+          d.abs.forEach(a => {
+            const slot = activeP.indexOf(a.pi); slots = Math.max(slots, slot + 1);
+            fill(a.color || '#888888');
+            rect(x0 + colW - ferW - (slot + 1) * (absW + absGap), y0 - 0.3, absW, rowH + 0.3, 'F');
+          });
+          const absSpace = slots ? slots * (absW + absGap) + 0.6 : 0;
           // Datum "01 Fr"
           doc.setTextColor(0, 0, 0);
           font('bold', fsDate);
