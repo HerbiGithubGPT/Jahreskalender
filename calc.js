@@ -263,12 +263,8 @@
     if (show.kw !== false) Object.values(days).forEach(d => { if (dow(d.date) === 0 || d.date.endsWith('-01-01')) d.kw = isoWeek(d.date); });
     const stats = absenceStats(y, prof, work);
     if (show.abwesenheit !== false) stats.forEach((st, pi) => st.entries.forEach(e => {
-      let first = true;
       for (let s = e.from; s <= (e.to || e.from); s = addDays(s, 1)) if (days[s]) {
         days[s].abs.push({ pi, reason: e.reason, comment: e.comment || '', from: e.from, to: e.to || e.from, color: st.person.color, name: st.person.name, ri: Math.max(0, prof.reasons.indexOf(e.reason)) });
-        // Kommentar (z. B. "Urlaub Dubai 2027") steht am ersten Tag als Text im Kalender
-        if (first && e.comment) { const n = diffDays(e.from, e.to || e.from) + 1; add(s, 'mid', { type: 'abwesenheit', text: e.comment + ' / ' + n + (n === 1 ? ' Tag' : ' Tage'), name: st.person.name }); }
-        first = false;
       }
     }));
     const workdays = Object.values(work).filter(Boolean).length;
@@ -278,9 +274,10 @@
 
   // Kommentartext einer Abwesenheit, z. B. "Van. und Herb. Urlaub: Dubai 2027\n08.02.2027 - 21.02.2027 / 14 Tage"
   function absenceTip(name, e) {
+    // Kommentar zum Balken: "Vanessa: Dubai 14 Tage" und darunter der Zeitraum
     const to = e.to || e.from, n = diffDays(e.from, to) + 1;
     const d = x => x.slice(8, 10) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4);
-    return name + ': ' + (e.comment || e.reason) + '\n' + d(e.from) + (to !== e.from ? ' - ' + d(to) : '') + ' / ' + n + (n === 1 ? ' Tag' : ' Tage');
+    return name + ': ' + (e.comment || e.reason) + ' ' + n + (n === 1 ? ' Tag' : ' Tage') + '\n' + d(e.from) + (to !== e.from ? ' - ' + d(to) : '');
   }
 
   const fmt = {

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.12';
+  const APP_VERSION = '1.0.13';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -343,7 +343,7 @@
     fields.push({ key: 'reason', label: 'Grund', type: 'select', options: p.reasons.filter(Boolean), value: e.reason },
       { key: 'from', label: 'von Datum', type: 'date', required: true, value: e.from },
       { key: 'to', label: 'bis Datum', type: 'date', value: e.to !== e.from ? e.to : '', help: 'Leer = nur ein Tag' },
-      { key: 'comment', label: 'Kommentar', value: e.comment || '', max: 60, help: 'Optional, z. B. „Urlaub Dubai 2027“. Steht am ersten Tag im Kalender und im PDF.' });
+      { key: 'comment', label: 'Kommentar', value: e.comment || '', max: 60, help: 'Optional, z. B. „Dubai“. Erscheint beim Drüberfahren mit der Maus über den Balken.' });
     formDialog(i >= 0 ? 'Abwesenheit bearbeiten' : 'Neue Abwesenheit' + (choosePerson ? '' : ' – ' + p.persons[pi].name), fields, v => {
       const ppi = choosePerson ? p.persons.findIndex(x => x.name === v.person) : pi, pp = p.persons[ppi];
       const to = v.to || v.from;
