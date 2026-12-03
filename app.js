@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.7';
+  const APP_VERSION = '1.0.9';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -502,7 +502,7 @@
       <label class="fld"><span>Aufteilung</span><select id="pdfLayout">
         <option value="year"${ui.pdfLayout === 'year' ? ' selected' : ''}>Ganzes Jahr auf 1 Seite (quer)</option>
         <option value="half"${ui.pdfLayout === 'half' ? ' selected' : ''}>2 Seiten, je ein Halbjahr (hoch) – größere Schrift</option></select></label>
-      <label class="chk"><input type="checkbox" id="pdfNotes"${ui.pdfComments !== false ? ' checked' : ''}><span>Kommentare an den Urlaubsbalken (Maus auf den Balken; wie in Excel, nicht im Druck)</span></label>
+      <label class="chk"><input type="checkbox" id="pdfNotes"${ui.pdfComments !== false ? ' checked' : ''}><span>Kommentare an Urlaubsbalken und Ferienstreifen (Maus darüber, im Adobe Reader; nicht im Druck)</span></label>
       <p class="small" id="pdfHint"></p>`;
     const hint = () => {
       const s = $('#pdfSize').value, l = $('#pdfLayout').value;

@@ -31,19 +31,21 @@
     doc.internal.events.subscribe('putPage', function (pd) {
       const list = tips[pd.pageNumber]; if (!list || !list.length) return;
       const H = doc.internal.pageSize.getHeight();
-      if (!empty) { empty = doc.internal.newAdditionalObject(); empty.content = '<</Type /XObject /Subtype /Form /BBox [0 0 1 1] /Resources <<>> /Length 0>>\nstream\n\nendstream'; }
+      if (!empty) { empty = doc.internal.newAdditionalObject(); empty.content = '<</Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources <<>> /Length 0>>\nstream\n\nendstream'; }
       const refs = list.map(t => {
         const o = doc.internal.newAdditionalObject();
-        o.content = '<</Type /Annot /Subtype /Widget /FT /Btn /Ff 65537 /T (Kommentar' + (++nr) + ') /TU ' + pdfString(t.text) +
+        // Schaltfläche OHNE Schreibschutz – so zeigt der Adobe Reader den Tooltip an (getestet: Variante 1)
+        o.content = '<</Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (Kommentar' + (++nr) + ') /TU ' + pdfString(t.text) +
           ' /Rect [' + [t.x, H - t.y - t.h, t.x + t.w, H - t.y].map(f).join(' ') + '] /F 4 /P ' + pd.objId + ' 0 R' +
-          ' /MK <<>> /AP <</N ' + empty.objId + ' 0 R>>>>';
+          ' /MK <<>> /DA (/Helv 0 Tf 0 g) /AP <</N ' + empty.objId + ' 0 R>>>>';
         fields.push(o.objId + ' 0 R');
         return o.objId + ' 0 R';
       });
       doc.internal.write('/Annots [' + refs.join(' ') + ']');
     });
     doc.internal.events.subscribe('putCatalog', function () {
-      if (fields.length) doc.internal.write('/AcroForm <</Fields [' + fields.join(' ') + '] /NeedAppearances false>>');
+      if (fields.length) doc.internal.write('/AcroForm <</Fields [' + fields.join(' ') + '] /NeedAppearances false /DA (/Helv 0 Tf 0 g)' +
+        ' /DR <</Font <</Helv <</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>>>>>>>');
     });
   }
 
@@ -206,6 +208,25 @@
               (tips[pi + 1] = tips[pi + 1] || []).push({ x: x * k, y: y * k, w: (absW + 2.4) * k, h: h * k, text });
             }
           });
+        });
+      }
+
+      // Tooltips über dem Ferienstreifen (je Monat ein Abschnitt)
+      if (opts.comments !== false && prof.show.ferien !== false) {
+        const bl = C.BUNDESLAENDER[prof.bundesland] || prof.bundesland || '';
+        Y.ferien.forEach(r => {
+          const nDays = C.diffDays(r.from, r.to) + 1;
+          const text = r.type + ' ' + bl + '\n' + C.fmt.deShort(r.from) + r.from.slice(0, 4) + ' - ' + C.fmt.deShort(r.to) + r.to.slice(0, 4) +
+            '\n' + nDays + (nDays === 1 ? ' Tag' : ' Tage');
+          for (let m = m0 + 1; m <= m1; m++) {
+            const ms = C.iso(Y.year, m, 1), me = C.iso(Y.year, m, C.daysInMonth(Y.year, m));
+            if (r.from > me || r.to < ms) continue;
+            const a = r.from < ms ? ms : r.from, z = r.to > me ? me : r.to;
+            const x = M + (m - m0) * colW - ferW - 0.8;
+            const y = gridTop + (+a.slice(8, 10) - 1) * rowH;
+            const h = (+z.slice(8, 10) - +a.slice(8, 10) + 1) * rowH;
+            (tips[pi + 1] = tips[pi + 1] || []).push({ x: x * k, y: y * k, w: (ferW + 0.8) * k, h: h * k, text });
+          }
         });
       }
 
