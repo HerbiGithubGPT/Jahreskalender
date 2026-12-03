@@ -263,8 +263,12 @@
     if (show.kw !== false) Object.values(days).forEach(d => { if (dow(d.date) === 0 || d.date.endsWith('-01-01')) d.kw = isoWeek(d.date); });
     const stats = absenceStats(y, prof, work);
     if (show.abwesenheit !== false) stats.forEach((st, pi) => st.entries.forEach(e => {
+      let first = true;
       for (let s = e.from; s <= (e.to || e.from); s = addDays(s, 1)) if (days[s]) {
-        days[s].abs.push({ pi, reason: e.reason, color: st.person.color, name: st.person.name, ri: Math.max(0, prof.reasons.indexOf(e.reason)) });
+        days[s].abs.push({ pi, reason: e.reason, comment: e.comment || '', from: e.from, to: e.to || e.from, color: st.person.color, name: st.person.name, ri: Math.max(0, prof.reasons.indexOf(e.reason)) });
+        // Kommentar (z. B. "Urlaub Dubai 2027") steht am ersten Tag als Text im Kalender
+        if (first && e.comment) add(s, 'mid', { type: 'abwesenheit', text: e.comment, name: st.person.name });
+        first = false;
       }
     }));
     const workdays = Object.values(work).filter(Boolean).length;

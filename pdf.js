@@ -12,6 +12,41 @@
 
   function hexToRgb(h) { h = (h || '#ffffff').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
 
+  // PDF-Text als UTF-16BE (damit Umlaute und Sonderzeichen in Kommentaren stimmen)
+  function pdfString(str) {
+    let h = '<FEFF';
+    for (const ch of str) {
+      const c = ch.codePointAt(0);
+      if (c > 0xFFFF) { const v = c - 0x10000; h += (0xD800 + (v >> 10)).toString(16).padStart(4, '0') + (0xDC00 + (v & 0x3FF)).toString(16).padStart(4, '0'); }
+      else h += c.toString(16).padStart(4, '0');
+    }
+    return h.toUpperCase() + '>';
+  }
+  // Unsichtbare Formularfelder mit Tooltip (/TU) über den Urlaubsbalken:
+  // Maus darüber -> der Text erscheint wie ein Excel-Kommentar. Wird nicht gedruckt, verdeckt nichts.
+  function installTips(doc, tips) {
+    const f = n => (Math.round(n * 100) / 100).toString();
+    const fields = [];
+    let empty = null, nr = 0;
+    doc.internal.events.subscribe('putPage', function (pd) {
+      const list = tips[pd.pageNumber]; if (!list || !list.length) return;
+      const H = doc.internal.pageSize.getHeight();
+      if (!empty) { empty = doc.internal.newAdditionalObject(); empty.content = '<</Type /XObject /Subtype /Form /BBox [0 0 1 1] /Resources <<>> /Length 0>>\nstream\n\nendstream'; }
+      const refs = list.map(t => {
+        const o = doc.internal.newAdditionalObject();
+        o.content = '<</Type /Annot /Subtype /Widget /FT /Btn /Ff 65537 /T (Kommentar' + (++nr) + ') /TU ' + pdfString(t.text) +
+          ' /Rect [' + [t.x, H - t.y - t.h, t.x + t.w, H - t.y].map(f).join(' ') + '] /F 4 /P ' + pd.objId + ' 0 R' +
+          ' /MK <<>> /AP <</N ' + empty.objId + ' 0 R>>>>';
+        fields.push(o.objId + ' 0 R');
+        return o.objId + ' 0 R';
+      });
+      doc.internal.write('/Annots [' + refs.join(' ') + ']');
+    });
+    doc.internal.events.subscribe('putCatalog', function () {
+      if (fields.length) doc.internal.write('/AcroForm <</Fields [' + fields.join(' ') + '] /NeedAppearances false>>');
+    });
+  }
+
   // Texte eines Tages in der Reihenfolge oben / Mitte / unten (wie im Excel-Kalender)
   function dayLines(d) {
     const t = it => (it.type === 'feiertag' && it.free ? '*' : '') + it.text;
@@ -58,6 +93,8 @@
     }
 
     const pages = half ? [[0, 6], [6, 12]] : [[0, 12]];
+    const tips = {};     // Seitennummer -> Kommentare (Tooltips wie Excel-Kommentare)
+    if (opts.comments !== false) installTips(doc, tips);
     pages.forEach(([m0, m1], pi) => {
       if (pi > 0) doc.addPage(opts.size, orientation);
       const nCols = m1 - m0;
@@ -148,6 +185,29 @@
       rect(M, M + TITLE_H, W - 2 * M, HEAD_H + 31 * rowH, 'S');
       line(M, gridTop, W - M, gridTop);
       for (let c = 1; c < nCols; c++) line(M + c * colW, M + TITLE_H, M + c * colW, gridTop + 31 * rowH);
+
+      // Kommentare (Tooltips) über den Urlaubsbalken, je Monat ein Abschnitt
+      if (opts.comments !== false && prof.show.abwesenheit !== false) {
+        const absW = Math.max(2.2, colW * 0.04), absGap = 0.6;
+        Y.stats.forEach((st, si) => {
+          const slot = activeP.indexOf(si); if (slot < 0) return;
+          st.entries.forEach(e => {
+            if (!e.inYear) return;
+            const to = e.to || e.from;
+            const text = st.person.name + (e.comment ? '\n' + e.comment : '') + '\n' + e.reason + ': ' + e.days + (e.days === 1 ? ' Arbeitstag' : ' Arbeitstage') +
+              '\n' + C.fmt.deShort(e.from) + e.from.slice(0, 4) + ' - ' + C.fmt.deShort(to) + to.slice(0, 4);
+            for (let m = m0 + 1; m <= m1; m++) {
+              const ms = C.iso(Y.year, m, 1), me = C.iso(Y.year, m, C.daysInMonth(Y.year, m));
+              if (e.from > me || to < ms) continue;
+              const a = e.from < ms ? ms : e.from, z = to > me ? me : to;
+              const x = M + (m - 1 - m0) * colW + colW - ferW - (slot + 1) * (absW + absGap) - 1.2;
+              const y = gridTop + (+a.slice(8, 10) - 1) * rowH;
+              const h = (+z.slice(8, 10) - +a.slice(8, 10) + 1) * rowH;
+              (tips[pi + 1] = tips[pi + 1] || []).push({ x: x * k, y: y * k, w: (absW + 2.4) * k, h: h * k, text });
+            }
+          });
+        });
+      }
 
       // ---------------- Fußbereich ----------------
       const fy = gridTop + 31 * rowH + 6;

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.4';
+  const APP_VERSION = '1.0.7';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -143,7 +143,7 @@
         body += `<div class="mrow${d.ferien ? ' fer' : ''}${s === todayISO() ? ' today' : ''}" data-d="${s}">
           <div class="dn ${dayClass(d)}"><b>${String(dd).padStart(2, '0')}</b><span>${C.WD[C.dow(s)]}</span>${d.kw ? `<i>KW ${d.kw}</i>` : ''}</div>
           <div class="mtx">${items.map(it => `<div class="it ${it.type}">${esc(lineText(it))}</div>`).join('')}
-          ${d.abs.map(a => `<div class="it absit"><i style="background:${esc(a.color)}"></i>${esc(a.name)}: ${esc(a.reason)}</div>`).join('')}
+          ${d.abs.map(a => `<div class="it absit"><i style="background:${esc(a.color)}"></i>${esc(a.name)}: ${esc(a.reason)}${a.comment ? ' – ' + esc(a.comment) : ''}</div>`).join('')}
           ${d.ferien ? `<div class="it ferit">${esc(d.ferien)}</div>` : ''}</div></div>`;
       }
       body += '</div>';
@@ -165,7 +165,7 @@
     let h = '';
     for (let k = 0; k <= max; k++) {
       const a = d.abs.find(x => act.indexOf(x.pi) === k);
-      h += a ? `<i style="background:${esc(a.color)}" title="${esc(a.name + ': ' + a.reason)}"></i>` : '<i></i>';
+      h += a ? `<i style="background:${esc(a.color)}" title="${esc(a.name + ': ' + a.reason + (a.comment ? ' – ' + a.comment : '') + '\n' + dateDE(a.from) + ' – ' + dateDE(a.to))}"></i>` : '<i></i>';
     }
     return h;
   }
@@ -187,7 +187,7 @@
     const dlg = $('#dlg');
     $('#dlgTitle').textContent = C.fmt.deLong(s);
     const rows = d.items.map(it => `<li class="${it.type}">${esc(lineText(it))}${it.type === 'geburtstag' && it.age > 0 ? ` <small>(* ${dateDE(it.born)})</small>` : ''}${it.type === 'termin' && it.from !== it.to ? ` <small>${dateDE(it.from)} – ${dateDE(it.to)}</small>` : ''}</li>`)
-      .concat(d.abs.map(a => `<li class="absit"><i style="background:${esc(a.color)}"></i>${esc(a.name)}: ${esc(a.reason)}</li>`))
+      .concat(d.abs.map(a => `<li class="absit"><i style="background:${esc(a.color)}"></i>${esc(a.name)}: ${esc(a.reason)}${a.comment ? ' – ' + esc(a.comment) : ''} <small>${dateDE(a.from)} – ${dateDE(a.to)}</small></li>`))
       .concat(d.ferien ? [`<li class="ferit">${esc(d.ferien)}</li>`] : []);
     $('#dlgBody').innerHTML = `<p class="dayInfo">${d.work ? 'Arbeitstag' : 'arbeitsfreier Tag'}${d.kw || C.isoWeek(s) ? ' · KW ' + C.isoWeek(s) : ''}</p>
       ${rows.length ? `<ul class="dayList">${rows.join('')}</ul>` : '<p class="muted">Keine Einträge.</p>'}`;
@@ -234,7 +234,7 @@
         <div class="kpis"><div><b>${st.person.days}</b><span>Urlaubsanspruch</span></div><div><b>${st.urlaub}</b><span>${esc(p.reasons[0])} genommen</span></div>
         <div class="${st.rest < 0 ? 'neg' : ''}"><b>${st.rest}</b><span>Resturlaub</span></div><div><b>${st.total}</b><span>Abwesend gesamt</span></div></div>
         <p class="small">${p.reasons.map(r => esc(r) + ': ' + (st.byReason[r] || 0)).join(' · ')}</p>
-        ${ent.length ? `<table class="tbl"><thead><tr><th>Grund</th><th>von</th><th>bis</th><th class="r">Tage</th></tr></thead><tbody>${ent.map(e => `<tr><td>${esc(e.reason)}</td><td class="nw">${C.fmt.deShort(e.from)}${e.from.slice(0, 4)}</td><td class="nw">${C.fmt.deShort(e.to)}${e.to.slice(0, 4)}</td><td class="r">${e.days}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">Keine Abwesenheiten in ${y}.</p>`}
+        ${ent.length ? `<table class="tbl"><thead><tr><th>Grund</th><th>von</th><th>bis</th><th class="r">Tage</th></tr></thead><tbody>${ent.map(e => `<tr><td>${esc(e.reason)}${e.comment ? `<br><small>${esc(e.comment)}</small>` : ''}</td><td class="nw">${C.fmt.deShort(e.from)}${e.from.slice(0, 4)}</td><td class="nw">${C.fmt.deShort(e.to)}${e.to.slice(0, 4)}</td><td class="r">${e.days}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">Keine Abwesenheiten in ${y}.</p>`}
       </section>`;
     });
     $('#main').innerHTML = h;
@@ -315,7 +315,7 @@
       const ent = pp.entries.map((e, i) => ({ e, i })).sort((a, b) => a.e.from < b.e.from ? 1 : -1);
       h += `<section class="card"><h3><i class="dot" style="background:${esc(pp.color)}"></i>${esc(pp.name)} <small>· ${pp.days} Urlaubstage im Jahr</small>
         <span class="sp"></span><button class="btn sm" data-ep="${pi}">Person bearbeiten</button><button class="btn sm primary" data-na="${pi}">+ Abwesenheit</button></h3>
-        ${ent.length ? `<table class="tbl click"><thead><tr><th>Grund</th><th>von</th><th>bis</th></tr></thead><tbody>${ent.map(({ e, i }) => `<tr data-p="${pi}" data-i="${i}"><td>${esc(e.reason)}</td><td class="nw">${C.fmt.deShort(e.from)}${e.from.slice(0, 4)}</td><td class="nw">${C.fmt.deShort(e.to)}${e.to.slice(0, 4)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Einträge.</p>'}</section>`;
+        ${ent.length ? `<table class="tbl click"><thead><tr><th>Grund</th><th>von</th><th>bis</th></tr></thead><tbody>${ent.map(({ e, i }) => `<tr data-p="${pi}" data-i="${i}"><td>${esc(e.reason)}${e.comment ? `<br><small>${esc(e.comment)}</small>` : ''}</td><td class="nw">${C.fmt.deShort(e.from)}${e.from.slice(0, 4)}</td><td class="nw">${C.fmt.deShort(e.to)}${e.to.slice(0, 4)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Einträge.</p>'}</section>`;
     });
     $('#subMain').innerHTML = h;
     $('#btnPers').onclick = () => editPerson(-1);
@@ -337,12 +337,13 @@
     if (!p.persons.length) { toast('Bitte zuerst unter „Eingaben → Abwesenheit“ eine Person anlegen.', true); ui.tab = 'eingaben'; ui.sub = 'abwesenheit'; saveUI(); render(); return; }
     const choosePerson = pi == null;
     if (choosePerson) pi = 0;
-    const e = i >= 0 ? p.persons[pi].entries[i] : Object.assign({ reason: p.reasons[0], from: '', to: '' }, preset);
+    const e = i >= 0 ? p.persons[pi].entries[i] : Object.assign({ reason: p.reasons[0], from: '', to: '', comment: '' }, preset);
     const fields = [];
     if (choosePerson) fields.push({ key: 'person', label: 'Person', type: 'select', options: p.persons.map(x => x.name), value: p.persons[0].name });
     fields.push({ key: 'reason', label: 'Grund', type: 'select', options: p.reasons.filter(Boolean), value: e.reason },
       { key: 'from', label: 'von Datum', type: 'date', required: true, value: e.from },
-      { key: 'to', label: 'bis Datum', type: 'date', value: e.to !== e.from ? e.to : '', help: 'Leer = nur ein Tag' });
+      { key: 'to', label: 'bis Datum', type: 'date', value: e.to !== e.from ? e.to : '', help: 'Leer = nur ein Tag' },
+      { key: 'comment', label: 'Kommentar', value: e.comment || '', max: 60, help: 'Optional, z. B. „Urlaub Dubai 2027“. Steht am ersten Tag im Kalender und im PDF.' });
     formDialog(i >= 0 ? 'Abwesenheit bearbeiten' : 'Neue Abwesenheit' + (choosePerson ? '' : ' – ' + p.persons[pi].name), fields, v => {
       const ppi = choosePerson ? p.persons.findIndex(x => x.name === v.person) : pi, pp = p.persons[ppi];
       const to = v.to || v.from;
@@ -350,6 +351,7 @@
       const clash = pp.entries.find((x, j) => j !== i && x.from <= to && v.from <= (x.to || x.from));
       if (clash) return 'Überschneidung mit ' + clash.reason + ' vom ' + dateDE(clash.from) + ' bis ' + dateDE(clash.to) + '.';
       const o = { reason: v.reason, from: v.from, to };
+      if (v.comment) o.comment = v.comment;
       if (i >= 0) pp.entries[i] = o; else pp.entries.push(o);
       commit('Gespeichert.');
     }, i >= 0 ? { label: 'Löschen', onClick: () => { if (!confirmBox('Abwesenheit löschen?')) return false; p.persons[pi].entries.splice(i, 1); commit('Gelöscht.'); } } : null);
@@ -500,6 +502,7 @@
       <label class="fld"><span>Aufteilung</span><select id="pdfLayout">
         <option value="year"${ui.pdfLayout === 'year' ? ' selected' : ''}>Ganzes Jahr auf 1 Seite (quer)</option>
         <option value="half"${ui.pdfLayout === 'half' ? ' selected' : ''}>2 Seiten, je ein Halbjahr (hoch) – größere Schrift</option></select></label>
+      <label class="chk"><input type="checkbox" id="pdfNotes"${ui.pdfComments !== false ? ' checked' : ''}><span>Kommentare an den Urlaubsbalken (Maus auf den Balken; wie in Excel, nicht im Druck)</span></label>
       <p class="small" id="pdfHint"></p>`;
     const hint = () => {
       const s = $('#pdfSize').value, l = $('#pdfLayout').value;
@@ -510,9 +513,9 @@
     $('#dlgFoot').innerHTML = '<span class="sp"></span><button class="btn" id="dlgCancel">Abbrechen</button><button class="btn primary" id="dlgOk">PDF erstellen</button>';
     $('#dlgCancel').onclick = () => dlg.close();
     $('#dlgOk').onclick = () => {
-      ui.pdfSize = $('#pdfSize').value; ui.pdfLayout = $('#pdfLayout').value; saveUI();
+      ui.pdfSize = $('#pdfSize').value; ui.pdfLayout = $('#pdfLayout').value; ui.pdfComments = $('#pdfNotes').checked; saveUI();
       try {
-        const doc = window.KalenderPDF.createPDF(Y, prof(), { size: ui.pdfSize, layout: ui.pdfLayout });
+        const doc = window.KalenderPDF.createPDF(Y, prof(), { size: ui.pdfSize, layout: ui.pdfLayout, comments: ui.pdfComments !== false });
         const name = 'Jahreskalender_' + data.year + '_' + prof().name.replace(/[^\wäöüÄÖÜß-]+/g, '_') + '_' + ui.pdfSize.toUpperCase() + '.pdf';
         download(name, doc.output('blob'));
         dlg.close(); toast('PDF erstellt: ' + name);
