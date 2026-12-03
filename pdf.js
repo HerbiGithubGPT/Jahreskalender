@@ -256,7 +256,8 @@
         Y.stats.forEach(st => {
           if (!st.entries.some(e => e.inYear)) return;
           fill(st.person.color || '#888888'); rect(px, py - 2.5, 5, 5, 'F');
-          font('normal', 6.2); text(st.person.name, px + 7, py); px += 7 + tw(st.person.name) + 8;
+          const lbl = st.person.name + ' ' + st.urlaub + '/' + st.person.days;   // genommene / Urlaubstage im Jahr
+          font('normal', 6.2); text(lbl, px + 7, py); px += 7 + tw(lbl) + 8;
         });
       }
       // rechts: erstellt am, Arbeitstage, Mond

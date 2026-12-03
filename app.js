@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.10';
+  const APP_VERSION = '1.0.11';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -176,7 +176,7 @@
       const r = Y.ferien.filter(f => f.type === t && f.year === data.year);
       return `<div><b>${t.replace('ferien', '')}</b><span>${r.length ? r.map(f => C.fmt.deShort(f.from) + ' – ' + C.fmt.deShort(f.to)).join(', ') : '–'}</span></div>`;
     }).join('');
-    const pers = Y.stats.filter(s => s.entries.some(e => e.inYear)).map(s => `<span class="pl"><i style="background:${esc(s.person.color)}"></i>${esc(s.person.name)}</span>`).join('');
+    const pers = Y.stats.filter(s => s.entries.some(e => e.inYear)).map(s => `<span class="pl"><i style="background:${esc(s.person.color)}"></i>${esc(s.person.name)} <b title="genommene Urlaubstage / Urlaubstage im Jahr">${s.urlaub}/${s.person.days}</b></span>`).join('');
     return `<div class="kalFoot">
       ${p.show.ferien !== false ? `<div class="ferTab"><h3>Schulferien ${esc(C.BUNDESLAENDER[p.bundesland] || '')} ${data.year}</h3><div class="ferGrid">${fer}</div></div>` : ''}
       <div class="leg">${(p.legend || []).filter(Boolean).map(l => `<div>${esc(l)}</div>`).join('')}${pers ? `<div>${pers}</div>` : ''}
