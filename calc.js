@@ -29,10 +29,41 @@
   };
 
   // Die 20 Feiertage, die je Profil "freier Tag" oder "Arbeitstag" sein können (wie im Blatt Profile).
-  const HOLIDAY_KEYS = ['Neujahr', 'Heilige Drei Könige', 'Rosenmontag', 'Karfreitag', 'Ostersonntag', 'Ostermontag',
+  const HOLIDAY_KEYS = ['Neujahr', 'Heilige Drei Könige', 'Rosenmontag', 'Internationaler Frauentag', 'Karfreitag', 'Ostersonntag', 'Ostermontag',
     'Tag der Arbeit, 1. Mai', 'Christi Himmelfahrt', 'Pfingstsonntag', 'Pfingstmontag', 'Fronleichnam', 'Mariä Himmelfahrt',
-    'Tag der Deutschen Einheit', 'Reformationstag', 'Allerheiligen', 'Buß- und Bettag', 'Heiligabend',
+    'Weltkindertag', 'Tag der Deutschen Einheit', 'Reformationstag', 'Allerheiligen', 'Buß- und Bettag', 'Heiligabend',
     '1. Weihnachtstag', '2. Weihnachtstag', 'Silvester'];
+  // Gesetzliche Feiertage je Bundesland (zusätzlich zu den 9 bundesweiten sowie Oster-/Pfingstsonntag).
+  // Heiligabend, Silvester und Rosenmontag sind nirgends gesetzlich und werden beim Übernehmen nicht verändert.
+  const HOLIDAYS_BY_STATE = {
+    BW: ['Heilige Drei Könige', 'Fronleichnam', 'Allerheiligen'],
+    BY: ['Heilige Drei Könige', 'Fronleichnam', 'Mariä Himmelfahrt', 'Allerheiligen'],
+    BE: ['Internationaler Frauentag'],
+    BB: ['Reformationstag'],
+    HB: ['Reformationstag'],
+    HH: ['Reformationstag'],
+    HE: ['Fronleichnam'],
+    MV: ['Internationaler Frauentag', 'Reformationstag'],
+    NI: ['Reformationstag'],
+    NW: ['Fronleichnam', 'Allerheiligen'],
+    RP: ['Fronleichnam', 'Allerheiligen'],
+    SL: ['Fronleichnam', 'Mariä Himmelfahrt', 'Allerheiligen'],
+    SN: ['Reformationstag', 'Buß- und Bettag'],
+    ST: ['Heilige Drei Könige', 'Reformationstag'],
+    SH: ['Reformationstag'],
+    TH: ['Weltkindertag', 'Reformationstag']
+  };
+  const HOLIDAYS_NOT_LEGAL = ['Heiligabend', 'Silvester', 'Rosenmontag'];
+  // Liefert die Feiertags-Einstellung für ein Bundesland; nicht gesetzliche Tage bleiben wie bisher
+  function holidaysForState(bl, current) {
+    const out = Object.assign({}, current);
+    HOLIDAY_KEYS.forEach(k => {
+      if (HOLIDAYS_NOT_LEGAL.includes(k)) return;
+      out[k] = HOLIDAY_DEFAULT_FREE.includes(k) || (HOLIDAYS_BY_STATE[bl] || []).includes(k);
+    });
+    return out;
+  }
+
   const HOLIDAY_DEFAULT_FREE = ['Neujahr', 'Karfreitag', 'Ostersonntag', 'Ostermontag', 'Tag der Arbeit, 1. Mai', 'Christi Himmelfahrt',
     'Pfingstsonntag', 'Pfingstmontag', 'Tag der Deutschen Einheit', '1. Weihnachtstag', '2. Weihnachtstag'];
 
@@ -116,17 +147,19 @@
     const G = (date, name) => L.push({ date, name, kind: 'gedenktag' });
     const J = (date, name, time) => L.push({ date, name, kind: 'jahreszeit', time });
     F(iso(y, 1, 1), 'Neujahr'); F(iso(y, 1, 6), 'Heilige Drei Könige');
-    G(addDays(E, -52), 'Weiberfastnacht'); F(addDays(E, -48), 'Rosenmontag'); G(iso(y, 2, 14), 'Valentinstag');
-    G(addDays(E, -7), 'Palmsonntag'); F(addDays(E, -2), 'Karfreitag'); F(E, 'Ostersonntag'); F(addDays(E, 1), 'Ostermontag');
+    G(addDays(E, -52), 'Weiberfastnacht'); F(addDays(E, -48), 'Rosenmontag'); G(addDays(E, -47), 'Fastnachtsdienstag');
+    G(addDays(E, -46), 'Aschermittwoch'); G(iso(y, 2, 14), 'Valentinstag'); F(iso(y, 3, 8), 'Internationaler Frauentag', 'Frauentag');
+    G(addDays(E, -7), 'Palmsonntag'); G(addDays(E, -3), 'Gründonnerstag'); F(addDays(E, -2), 'Karfreitag'); G(addDays(E, -1), 'Karsamstag');
+    F(E, 'Ostersonntag'); F(addDays(E, 1), 'Ostermontag');
     G(iso(y, 4, 30), 'Walpurgisnacht'); F(iso(y, 5, 1), 'Tag der Arbeit, 1. Mai', 'Tag der Arbeit');
     G(iso(y, 5, 11), 'Eisheiligen'); G(addDays(mayFirstSun, 7), 'Muttertag');
     F(addDays(E, 39), 'Christi Himmelfahrt'); G(addDays(E, 39), 'Vatertag');
     F(addDays(E, 49), 'Pfingstsonntag'); F(addDays(E, 50), 'Pfingstmontag'); F(addDays(E, 60), 'Fronleichnam');
     J(iso(y, 6, 4), 'Schafskälte'); G(iso(y, 6, 27), 'Siebenschläfer');
-    F(iso(y, 8, 15), 'Mariä Himmelfahrt'); F(iso(y, 10, 3), 'Tag der Deutschen Einheit', 'Tag d. Deutsch. Einh.');
+    F(iso(y, 8, 15), 'Mariä Himmelfahrt'); F(iso(y, 9, 20), 'Weltkindertag'); F(iso(y, 10, 3), 'Tag der Deutschen Einheit', 'Tag d. Deutsch. Einh.');
     G(addDays(oct1, (6 - dow(oct1) + 7) % 7), 'Erntedankfest');
     F(iso(y, 10, 31), 'Reformationstag'); G(iso(y, 10, 31), 'Halloween');
-    F(iso(y, 11, 1), 'Allerheiligen'); G(iso(y, 11, 2), 'Allerseelen'); G(iso(y, 11, 11), 'St. Martin');
+    F(iso(y, 11, 1), 'Allerheiligen'); G(iso(y, 11, 2), 'Allerseelen'); G(iso(y, 11, 11), 'St. Martin'); G(iso(y, 11, 11), 'Karnevalsbeginn');
     G(addDays(adv4, -35), 'Volkstrauertag'); F(addDays(adv4, -32), 'Buß- und Bettag', 'Buß- u. Bettag'); G(addDays(adv4, -28), 'Totensonntag');
     G(addDays(adv4, -21), '1. Advent'); G(addDays(adv4, -14), '2. Advent'); G(addDays(adv4, -7), '3. Advent'); G(adv4, '4. Advent');
     G(iso(y, 12, 6), 'Nikolaus'); F(iso(y, 12, 24), 'Heiligabend');
@@ -287,7 +320,7 @@
   };
 
   const api = { DAY, iso, parseISO, toISO, addDays, dow, diffDays, yearOf, daysInMonth, isLeap, WD, WD_LONG, MONTHS,
-    FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, easter, holidays, moonPhases, seasonJD, jdToLocal,
+    FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, HOLIDAYS_BY_STATE, holidaysForState, easter, holidays, moonPhases, seasonJD, jdToLocal,
     isoWeek, absenceTip, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

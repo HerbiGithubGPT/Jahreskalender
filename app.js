@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.15';
+  const APP_VERSION = '1.0.16';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -439,7 +439,9 @@
         <label class="fld"><span>Legende Zeile 2</span><input id="pLeg2" value="${esc(p.legend[1] || '')}"></label></div>
         <div class="btnrow"><button class="btn" id="pNew">Neues Profil</button><button class="btn" id="pCopy">Profil kopieren</button><button class="btn danger" id="pDel"${data.profiles.length < 2 ? ' disabled' : ''}>Profil löschen</button></div></section>
       <section class="card"><h3>Was im Kalender erscheint</h3><div class="chks">${show}</div></section>
-      <section class="card"><h3>Feiertage, die arbeitsfrei sind</h3><p class="small">Angehakt = freier Tag (Feld wird eingefärbt, zählt nicht als Arbeitstag). Nicht angehakt = Gedenktag bzw. Arbeitstag.</p><div class="chks c3">${hol}</div></section>
+      <section class="card"><h3>Feiertage, die arbeitsfrei sind</h3><p class="small">Angehakt = freier Tag (Feld wird eingefärbt, zählt nicht als Arbeitstag). Nicht angehakt = Gedenktag bzw. Arbeitstag.</p><div class="chks c3">${hol}</div>
+        <div class="btnrow" style="margin-top:10px"><button class="btn" id="holBL">Gesetzliche Feiertage für ${esc(C.BUNDESLAENDER[p.bundesland] || p.bundesland)} übernehmen</button></div>
+        <p class="small">Setzt die Häkchen passend zum Bundesland des Profils (änderbar unter Eingaben → Schulferien). Heiligabend, Silvester und Rosenmontag bleiben, wie du sie eingestellt hast.</p></section>
       <section class="card"><h3>Arbeitstage</h3><div class="chks c4">${wd}</div></section>
       <section class="card"><h3>Farben</h3><div class="chks c4">${col}</div></section>
       <section class="card"><h3>Abwesenheitsgründe</h3><p class="small">Der erste Grund wird vom Urlaubsanspruch abgezogen. Umbenennen ändert auch die vorhandenen Einträge.</p>
@@ -453,6 +455,13 @@
     set('#pName', v => p.name = v || 'Profil'); set('#pTitle', v => p.title = v); set('#pLeg1', v => p.legend[0] = v); set('#pLeg2', v => p.legend[1] = v);
     $$('[data-show]').forEach(c => c.onchange = () => { p.show[c.dataset.show] = c.checked; commit(); });
     $$('[data-hol]').forEach(c => c.onchange = () => { p.holidays[c.dataset.hol] = c.checked; commit(); });
+    $('#holBL').onclick = () => {
+      const nv = C.holidaysForState(p.bundesland, p.holidays);
+      const diff = C.HOLIDAY_KEYS.filter(k => !!nv[k] !== !!p.holidays[k]);
+      if (!diff.length) { toast('Die Feiertage passen bereits zu ' + (C.BUNDESLAENDER[p.bundesland] || p.bundesland) + '.'); return; }
+      if (!confirmBox('Für ' + (C.BUNDESLAENDER[p.bundesland] || p.bundesland) + ' ändern sich:\n\n' + diff.map(k => (nv[k] ? '✓ frei: ' : '✗ nicht frei: ') + k).join('\n') + '\n\nÜbernehmen?')) return;
+      p.holidays = nv; commit('Feiertage übernommen.');
+    };
     $$('[data-wd]').forEach(c => c.onchange = () => { p.weekdays[+c.dataset.wd] = c.checked; commit(); });
     $$('[data-col]').forEach(c => c.onchange = () => { p.colors[c.dataset.col] = c.value; commit(); });
     $$('[data-reason]').forEach(c => c.onchange = () => {
