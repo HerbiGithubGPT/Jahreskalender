@@ -1,6 +1,6 @@
 {
-  "name": "Jahreskalender",
-  "short_name": "Kalender",
+  "name": "Jahreskalender & Urlaubsplaner",
+  "short_name": "Jahreskalender",
   "description": "Jahreskalender mit Feiertagen, Schulferien, Geburtstagen, Terminen und Urlaub – PDF von A4 bis A0",
   "start_url": "./",
   "scope": "./",
@@ -9,8 +9,72 @@
   "theme_color": "#1f4e79",
   "lang": "de",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/Jahreskalender/",
+  "orientation": "any",
+  "dir": "ltr",
+  "categories": [
+    "productivity",
+    "utilities",
+    "lifestyle"
+  ],
+  "screenshots": [
+    {
+      "src": "screenshots/pc-jahr.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Jahresansicht mit Ferien, Feiertagen und Urlaub"
+    },
+    {
+      "src": "screenshots/handy-monat.jpg",
+      "sizes": "1082x1922",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Monatsansicht auf dem Handy"
+    },
+    {
+      "src": "screenshots/handy-urlaub.jpg",
+      "sizes": "1082x1922",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Urlaubsübersicht mit Resturlaub"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "PDF erstellen",
+      "url": "./?aktion=pdf",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

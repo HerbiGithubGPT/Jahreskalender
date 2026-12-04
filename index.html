@@ -10,6 +10,10 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
+<script>
+  // Service Worker sofort registrieren (Offline-Betrieb, von PWABuilder/Stores erkannt)
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+</script>
 </head>
 <body>
 <header class="top">

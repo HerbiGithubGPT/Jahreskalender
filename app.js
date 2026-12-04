@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.16';
+  const APP_VERSION = '1.0.17';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -564,7 +564,8 @@
     $('#profileSel').onchange = e => { data.activeProfile = e.target.value; commit(); autoFerien(); };
     $('#btnPdf').onclick = openPdfDialog;
     rebuild(); render(); autoFerien();
-    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Schnellzugriff "PDF erstellen" aus dem Startmenü / App-Symbol
+    if (/[?&]aktion=pdf\b/.test(location.search)) setTimeout(openPdfDialog, 300);
   }
   // fehlende Ferien (auch Weihnachtsferien des Vorjahres) einmal pro Sitzung still nachladen
   const tried = {};
