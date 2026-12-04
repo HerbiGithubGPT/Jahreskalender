@@ -135,11 +135,8 @@
           // Abwesenheiten: durchgehende Balken (oben/unten bis an die Nachbartage), feste Spur je Person
           const absW = Math.max(2.2, colW * 0.04), absGap = 0.6;
           let slots = 0;
-          d.abs.forEach(a => {
-            const slot = activeP.indexOf(a.pi); slots = Math.max(slots, slot + 1);
-            fill(a.color || '#888888');
-            rect(x0 + colW - ferW - (slot + 1) * (absW + absGap), y0 - 0.3, absW, rowH + 0.3, 'F');
-          });
+          // (gezeichnet werden die Balken erst nach allen Tagen des Monats, siehe unten)
+          d.abs.forEach(a => { slots = Math.max(slots, activeP.indexOf(a.pi) + 1); });
           const absSpace = slots ? slots * (absW + absGap) + 0.6 : 0;
           // Datum "01 Fr"
           doc.setTextColor(0, 0, 0);
@@ -178,6 +175,26 @@
           }
           // Zeilenlinie
           lw(0.25); stroke(colors.line); line(x0, y0 + rowH, x0 + colW, y0 + rowH);
+        }
+        // Abwesenheitsbalken: je Person und zusammenhängendem Zeitraum EIN halbtransparenter Balken,
+        // damit Texte und Mondsymbole darunter sichtbar bleiben (über den Zeilenlinien gezeichnet)
+        if (prof.show.abwesenheit !== false) {
+          const absW = Math.max(2.2, colW * 0.04), absGap = 0.6;
+          doc.saveGraphicsState();
+          doc.setGState(new doc.GState({ opacity: 0.55 }));
+          activeP.forEach((si, slot) => {
+            let start = 0, color = null;
+            for (let dd = 1; dd <= dim + 1; dd++) {
+              const a = dd <= dim ? Y.days[C.iso(Y.year, m, dd)].abs.find(x => x.pi === si) : null;
+              if (a && !start) { start = dd; color = a.color; }
+              if (!a && start) {
+                fill(color || '#888888');
+                rect(x0 + colW - ferW - (slot + 1) * (absW + absGap), gridTop + (start - 1) * rowH, absW, (dd - start) * rowH, 'F');
+                start = 0;
+              }
+            }
+          });
+          doc.restoreGraphicsState();
         }
         // Linie Datumsfeld
         lw(0.2); stroke('#c8c8c8'); line(x0 + dateW, gridTop, x0 + dateW, gridTop + 31 * rowH);
