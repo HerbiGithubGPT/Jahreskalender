@@ -130,7 +130,7 @@
           else if (wd === 5 || !prof.weekdays[wd]) bg = colors.sat;
           if (bg) { fill(bg); rect(x0, y0, dateW, rowH, 'F'); }
           // Ferienstreifen rechts
-          if (d.ferien) { fill(colors.ferien); rect(x0 + colW - ferW, y0, ferW - 0.3, rowH, 'F'); }
+          // (Ferienstreifen wird nach den Texten halbtransparent gezeichnet, siehe unten)
           // Abwesenheiten als schmale Balken links vom Ferienstreifen
           // Abwesenheiten: durchgehende Balken (oben/unten bis an die Nachbartage), feste Spur je Person
           const absW = Math.max(2.2, colW * 0.04), absGap = 0.6;
@@ -143,32 +143,19 @@
           font('bold', fsDate);
           text(String(dd).padStart(2, '0') + ' ' + C.WD[wd], x0 + 1.2, y0 + (d.kw ? rowH * 0.34 : rowH * 0.5));
           if (d.kw) { font('normal', fsText * 0.85); text(d.kw + '.KW', x0 + 1.2, y0 + rowH * 0.78); }
-          // Mondphase
-          let moonSpace = 0;
-          if (d.moon) {
-            const r = Math.min(rowH * 0.11, 1.9), cx = x0 + colW - ferW - absSpace - r - 1, cy = y0 + rowH / 2;
-            lw(0.35); stroke('#000000'); fill('#000000');
-            doc.circle(cx * k, cy * k, r * k, d.moon.full ? 'S' : 'F');
-            moonSpace = 2 * r + 1.5;
-          }
+          // Mondphase: wird ganz rechts am Zellenrand gezeichnet (nach den Streifen, siehe unten)
+          const moonR = Math.min(rowH * 0.11, 1.9);
           // Texte
-          const tx = x0 + dateW + 1.3, maxW = colW - dateW - ferW - absSpace - moonSpace - 2.2;
+          // Text läuft bis zum Zellenrand (unter Ferienstreifen und Urlaubsbalken hindurch); nur das Mondsymbol bekommt Platz
+          const moonRight = d.moon ? 2 * moonR + 1.6 : 0;
+          const tx = x0 + dateW + 1.3, maxW = colW - dateW - 1.8 - moonRight;
           let lines = dayLines(d);
           if (lines.length > 3) lines = [lines[0], lines[1], lines.slice(2).join(', ')];   // zu viele Einträge: zusammenfassen
-          // lange Einträge umbrechen, solange insgesamt höchstens 3 Zeilen entstehen
-          font('normal', fsText);
-          for (let i = 0; i < lines.length && lines.length < 3; i++) {
-            if (tw(lines[i]) <= maxW || lines[i].indexOf(' ') < 0) continue;
-            const words = lines[i].split(' '); let a = words.shift();
-            while (words.length && tw(a + ' ' + words[0]) <= maxW) a += ' ' + words.shift();
-            if (!words.length) continue;
-            lines.splice(i, 1, a, words.join(' '));
-          }
           if (lines.length) {
             const lh = Math.min(rowH / Math.max(lines.length, 1), fsText * 1.18);
             const startY = y0 + rowH / 2 - (lines.length - 1) * lh / 2;
             lines.forEach((ln, i) => {
-              const f = fitText(ln, maxW, fsText, fsText * 0.62, 'normal');
+              const f = fitText(ln, maxW, fsText, fsText * 0.55, 'normal');
               doc.setTextColor(20, 20, 20);
               text(f.s, tx, startY + i * lh);
             });
@@ -178,10 +165,19 @@
         }
         // Abwesenheitsbalken: je Person und zusammenhängendem Zeitraum EIN halbtransparenter Balken,
         // damit Texte und Mondsymbole darunter sichtbar bleiben (über den Zeilenlinien gezeichnet)
-        if (prof.show.abwesenheit !== false) {
+        {
           const absW = Math.max(2.2, colW * 0.04), absGap = 0.6;
           doc.saveGraphicsState();
           doc.setGState(new doc.GState({ opacity: 0.55 }));
+          // Ferienstreifen (halbtransparent, über dem Text)
+          if (prof.show.ferien !== false) {
+            let fStart = 0;
+            for (let dd = 1; dd <= dim + 1; dd++) {
+              const isF = dd <= dim && !!Y.days[C.iso(Y.year, m, dd)].ferien;
+              if (isF && !fStart) fStart = dd;
+              if (!isF && fStart) { fill(colors.ferien); rect(x0 + colW - ferW, gridTop + (fStart - 1) * rowH, ferW - 0.3, (dd - fStart) * rowH, 'F'); fStart = 0; }
+            }
+          }
           activeP.forEach((si, slot) => {
             let start = 0, color = null;
             for (let dd = 1; dd <= dim + 1; dd++) {
@@ -195,6 +191,17 @@
             }
           });
           doc.restoreGraphicsState();
+        }
+        // Mondphasen ganz rechts am Zellenrand, über den Streifen
+        if (prof.show.mond !== false) {
+          const r = Math.min(rowH * 0.11, 1.9);
+          lw(0.35); stroke('#000000'); fill('#000000');
+          for (let dd = 1; dd <= dim; dd++) {
+            const mo = Y.days[C.iso(Y.year, m, dd)].moon; if (!mo) continue;
+            const cx = x0 + colW - r - 0.9, cy = gridTop + (dd - 1) * rowH + rowH / 2;
+            if (mo.full) { fill('#ffffff'); doc.circle(cx * k, cy * k, r * k, 'FD'); fill('#000000'); }
+            else doc.circle(cx * k, cy * k, r * k, 'F');
+          }
         }
         // Linie Datumsfeld
         lw(0.2); stroke('#c8c8c8'); line(x0 + dateW, gridTop, x0 + dateW, gridTop + 31 * rowH);

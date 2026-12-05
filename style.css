@@ -52,14 +52,14 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .day .dn b { display: block; white-space: nowrap; }
 .day .dn i { font-style: normal; font-size: 9px; color: #333; }
 .dn.sat { background: var(--sat); } .dn.sun { background: var(--sun); } .dn.hol { background: var(--hol); }
-.day .tx { flex: 1; min-width: 0; overflow: hidden; padding: 1px 3px; font-size: 10px; line-height: 1.12; display: flex; flex-direction: column; justify-content: center; }
+.day .tx { flex: 1; min-width: 0; overflow: hidden; padding: 1px 2px 1px 3px; font-size: 10px; line-height: 1.12; display: flex; flex-direction: column; justify-content: center; }
+.day .tx.hm { padding-right: 12px; }   /* Platz fuer das Mondsymbol */
 .day .tx div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .day .tx .more { color: var(--blue2); font-weight: 600; }
-.day.fer { box-shadow: inset -8px 0 0 var(--fer); }
-.day .moon { right: 11px !important; }
-.day .moon { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); font-size: 10px; z-index: 3; }
-.day .abs { display: flex; gap: 2px; padding: 0 9px 0 0; }
-.day .abs i { width: 5px; margin-bottom: -1px; position: relative; z-index: 2; opacity: .55; }
+.day .fs { position: absolute; right: 0; top: 0; bottom: -1px; width: 7px; background: var(--fer); opacity: .6; z-index: 2; pointer-events: none; }   /* Ferienstreifen, halbtransparent ueber dem Text */
+.day .moon { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 10px; z-index: 3; }
+.day .abs { position: absolute; right: 9px; top: 0; bottom: -1px; display: flex; gap: 2px; z-index: 2; pointer-events: none; }   /* Urlaubsbalken ueber dem Text */
+.day .abs i { width: 5px; opacity: .55; }
 .kalFoot { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 12px; align-items: flex-start; }
 .ferTab h3 { font-size: 14px; margin: 0 0 6px; }
 .ferGrid { display: grid; grid-template-columns: repeat(6, auto); border: 1px solid #000; font-size: 12px; }

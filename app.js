@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.20';
+  const APP_VERSION = '1.0.21';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -128,9 +128,9 @@
           const tip = d.items.map(it => it.text).join('\n');
           body += `<div class="day${d.ferien ? ' fer' : ''}${s === todayISO() ? ' today' : ''}" data-d="${s}" title="${esc(tip)}">
             <div class="dn ${dayClass(d)}"><b>${String(dd).padStart(2, '0')} ${C.WD[C.dow(s)]}</b>${d.kw ? `<i>${d.kw}.KW</i>` : ''}</div>
-            <div class="tx">${lines.slice(0, 3).map(l => `<div>${esc(l)}</div>`).join('')}${lines.length > 3 ? `<div class="more">+${lines.length - 3}</div>` : ''}</div>
+            <div class="tx${d.moon ? ' hm' : ''}">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
             ${d.moon ? `<span class="moon">${d.moon.full ? '○' : '●'}</span>` : ''}
-            <div class="abs">${absSlots(d)}</div></div>`;
+            ${d.ferien ? '<i class="fs"></i>' : ''}<div class="abs">${absSlots(d)}</div></div>`;
         }
         body += '</div>';
       }
@@ -157,7 +157,20 @@
       $('#mNext').onclick = () => { if (ui.month === 12) { ui.month = 1; data.year++; save(); rebuild(); } else ui.month++; saveUI(); render(); };
     }
     $$('[data-d]', $('#main')).forEach(el => el.onclick = () => dayDialog(el.dataset.d));
+    if (ui.view === 'jahr') requestAnimationFrame(fitCells);
   }
+  // Text in den Tageszellen: bis zum Rand schreiben, bei Platzmangel Schrift verkleinern
+  function fitCells() {
+    // Jeder Eintrag bleibt eine eigene Zeile (kein Umbruch). Passt etwas nicht, wird die Schrift kleiner.
+    $$('.year .tx').forEach(tx => {
+      if (!tx.children.length) return;
+      const over = () => tx.scrollHeight > tx.clientHeight + 1 || Array.from(tx.children).some(c => c.scrollWidth > c.clientWidth + 1);
+      let fs = 10;
+      tx.style.fontSize = '';
+      while (over() && fs > 6) { fs -= 0.5; tx.style.fontSize = fs + 'px'; }
+    });
+  }
+  window.addEventListener('resize', () => { if (ui.tab === 'kalender' && ui.view === 'jahr') fitCells(); });
   // feste Spur je Person, damit die Balken über mehrere Tage durchgehend sind
   function absSlots(d) {
     if (!d.abs.length) return '';
