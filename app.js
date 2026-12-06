@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.24';
+  const APP_VERSION = '1.0.25';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -180,7 +180,11 @@
     // Jeder Eintrag bleibt eine eigene Zeile (kein Umbruch). Passt etwas nicht, wird die Schrift kleiner.
     $$('.year .tx').forEach(tx => {
       if (!tx.children.length) return;
-      const over = () => tx.scrollHeight > tx.clientHeight + 1 || Array.from(tx.children).some(c => c.scrollWidth > c.clientWidth + 1);
+      // Breite genau messen (Bruchteile von Pixeln): scrollWidth ist gerundet und übersieht knappe Überläufe,
+      // die der Browser dann trotzdem mit „…“ abschneidet
+      const rg = document.createRange();
+      const wide = c => { rg.selectNodeContents(c); return rg.getBoundingClientRect().width > c.getBoundingClientRect().width - 0.5; };
+      const over = () => tx.scrollHeight > tx.clientHeight + 1 || Array.from(tx.children).some(wide);
       let fs = 10;
       tx.style.fontSize = '';
       while (over() && fs > 6) { fs -= 0.5; tx.style.fontSize = fs + 'px'; }
