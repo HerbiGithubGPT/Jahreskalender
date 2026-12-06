@@ -87,9 +87,10 @@
       font(style || 'normal', size);
       let w = tw(s);
       if (w <= maxW) return { s, size };
-      const ns = Math.max(minSize, size * maxW / w);
+      // etwas Reserve (0,97), sonst scheitert der Vergleich an Rundungsfehlern und der Text wird unnötig mit „…“ gekürzt
+      const ns = Math.max(minSize, size * maxW / w * 0.97);
       font(style || 'normal', ns);
-      if (tw(s) <= maxW) return { s, size: ns };
+      if (tw(s) <= maxW + 0.01) return { s, size: ns };
       while (s.length > 1 && tw(s + '…') > maxW) s = s.slice(0, -1);
       return { s: s + '…', size: ns };
     }
