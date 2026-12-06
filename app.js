@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.22';
+  const APP_VERSION = '1.0.23';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -17,8 +17,18 @@
     kw: 'Kalenderwochen', mond: 'Mondphasen', termine: 'Termine', abwesenheit: 'Abwesenheit (Urlaub, krank …)' };
 
   // ---------------------------------------------------------------- Daten
+  // Feiertags-Voreinstellung: bundesweite Feiertage plus die gesetzlichen des Bundeslandes
+  function defaultHolidays(bl) {
+    const base = {}; C.HOLIDAY_KEYS.forEach(k => base[k] = C.HOLIDAY_DEFAULT_FREE.includes(k));
+    return C.holidaysForState(bl, base);
+  }
+  // Alte Versionen haben nur die bundesweiten Feiertage voreingestellt (ohne Bundesland).
+  // Steht die Einstellung noch genau auf diesem alten Stand, wird das Bundesland einmalig ergänzt.
+  function isOldDefault(h) {
+    return C.HOLIDAY_KEYS.every(k => !!h[k] === C.HOLIDAY_DEFAULT_FREE.includes(k));
+  }
   function newProfile(name) {
-    const hol = {}; C.HOLIDAY_KEYS.forEach(k => hol[k] = C.HOLIDAY_DEFAULT_FREE.includes(k));
+    const hol = defaultHolidays('NW');
     const show = {}; Object.keys(SHOW_LABELS).forEach(k => show[k] = true);
     return { id: 'p' + Date.now().toString(36), name: name || 'Mein Kalender', bundesland: 'NW', show, holidays: hol,
       weekdays: [true, true, true, true, true, false, false], reasons: ['Urlaub', 'Gleittage', 'Sonderurlaub', 'Krank'],
@@ -28,10 +38,16 @@
     if (!d || !Array.isArray(d.profiles) || !d.profiles.length) d = { year: new Date().getFullYear(), profiles: [newProfile()] };
     d.profiles.forEach(p => {
       const base = newProfile(p.name);
+      if (!p.holidays || !Object.keys(p.holidays).length) p.holidays = defaultHolidays(p.bundesland || 'NW');
       Object.keys(base).forEach(k => { if (p[k] == null) p[k] = base[k]; });
       p.colors = Object.assign({}, DEFAULT_COLORS, p.colors);
       p.show = Object.assign({}, base.show, p.show);
-      p.holidays = Object.assign({}, base.holidays, p.holidays);
+      const stDef = defaultHolidays(p.bundesland || 'NW');
+      C.HOLIDAY_KEYS.forEach(k => { if (p.holidays[k] == null) p.holidays[k] = stDef[k]; });
+      if (!p.holidaysBl) {
+        if (isOldDefault(p.holidays)) p.holidays = C.holidaysForState(p.bundesland, p.holidays);
+        p.holidaysBl = true;
+      }
       p.persons.forEach((pp, i) => { pp.color = pp.color || PERSON_COLORS[i % 8]; pp.entries = pp.entries || []; pp.days = +pp.days || 0; });
     });
     if (!d.profiles.some(p => p.id === d.activeProfile)) d.activeProfile = d.profiles[0].id;
@@ -485,7 +501,7 @@
       if (!nv && i === 0) { c.value = old; return toast('Der erste Grund darf nicht leer sein.', true); }
       p.reasons[i] = nv; p.persons.forEach(pp => pp.entries.forEach(e => { if (e.reason === old) e.reason = nv || p.reasons[0]; })); commit('Gespeichert.');
     });
-    $('#pNew').onclick = () => { const n = prompt('Name des neuen Profils:', 'Neues Profil'); if (!n) return; const np = newProfile(n); data.profiles.push(np); data.activeProfile = np.id; commit('Profil angelegt.'); };
+    $('#pNew').onclick = () => { const n = prompt('Name des neuen Profils:', 'Neues Profil'); if (!n) return; const np = newProfile(n); np.bundesland = prof().bundesland; np.holidays = defaultHolidays(np.bundesland); np.holidaysBl = true; data.profiles.push(np); data.activeProfile = np.id; commit('Profil angelegt.'); };
     $('#pCopy').onclick = () => { const np = JSON.parse(JSON.stringify(p)); np.id = 'p' + Date.now().toString(36); np.name = p.name + ' (Kopie)'; data.profiles.push(np); data.activeProfile = np.id; commit('Profil kopiert.'); };
     $('#pDel').onclick = () => { if (!confirmBox('Profil „' + p.name + '“ mit allen Einträgen löschen?')) return; data.profiles = data.profiles.filter(x => x !== p); data.activeProfile = data.profiles[0].id; commit('Profil gelöscht.'); };
     $('#dExp').onclick = exportData;
