@@ -136,11 +136,37 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 120px); background: #1c2430; color: #fff; padding: 10px 16px; border-radius: 10px; max-width: 92vw; transition: transform .25s; z-index: 50; font-size: 14px; }
 .toast.show { transform: translate(-50%, 0); } .toast.err { background: var(--danger); }
 
+/* Hilfe / Handbuch */
+.top .btn.help { font-weight: 700; font-size: 18px; width: 38px; padding: 4px 0; }
+.top .btn.help.on { background: #fff; color: var(--blue); }
+.hero { background: linear-gradient(135deg, var(--blue), var(--blue2)); color: #fff; border: 0; }
+.hero h2 { margin: 0 0 6px; font-size: 22px; } .hero p { margin: 0; font-size: 16px; opacity: .95; }
+.hTitle { margin: 22px 0 10px; font-size: 17px; color: var(--blue); }
+.feat { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.fcard { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.fcard .fi { font-size: 26px; display: block; margin-bottom: 4px; } .fcard b { font-size: 15px; } .fcard p { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); line-height: 1.4; }
+.steps { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 12px 38px; margin: 0; }
+.steps li { margin: 8px 0; line-height: 1.5; } .steps .btn { margin-left: 6px; }
+.hsec details { background: #fff; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; padding: 0 14px; }
+.hsec summary { cursor: pointer; font-weight: 600; padding: 11px 0; }
+.hsec details p { margin: 0 0 10px; line-height: 1.5; }
+.sw { display: inline-block; width: 14px; height: 14px; border: 1px solid #999; border-radius: 3px; vertical-align: -2px; }
+.note { background: #fff7e0; border: 1px solid #f0c95a; border-left: 5px solid #f0b429; border-radius: 10px; padding: 12px 14px; margin: 14px 0 4px; }
+.note p { margin: 6px 0 10px; line-height: 1.5; } .note.sm { font-size: 13.5px; line-height: 1.45; margin: 12px 0 0; }
+.card .note.sm { margin: 0 0 12px; }
+.wlist { list-style: none; padding: 0; margin: 12px 0 0; line-height: 1.9; }
+
 @media (max-width: 700px) {
   body { font-size: 15px; }
   .brand span { display: none; }
   .top { gap: 6px; padding: 8px 10px; }
-  .top select { max-width: 130px; }
+  .top select { max-width: 130px; min-width: 0; flex: 1 1 auto; }
+  .top { flex-wrap: nowrap; }
+  .brand { display: none; }
+  .yearNav { gap: 3px; } .yearNav b { min-width: 44px; font-size: 17px; }
+  .top .btn.icon { padding: 4px 9px; }
+  .top .btn.help { width: 34px; padding: 4px 0; }
+  .top .btn.primary { padding: 8px 10px; }
   .tabs { top: 54px; }
   .tabs button { padding: 10px 9px; font-size: 14px; }
   main { padding: 10px; }

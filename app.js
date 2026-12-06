@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.25';
+  const APP_VERSION = '1.0.26';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -55,6 +55,7 @@
     d.app = 'jahreskalender'; d.version = 1;
     return d;
   }
+  const firstStart = !localStorage.getItem(KEY_DATA);
   let data = normalize(load(KEY_DATA));
   let ferienUser = load(KEY_FERIEN) || {};
   const ui = Object.assign({ tab: 'kalender', sub: 'geburtstage', view: window.innerWidth < 800 ? 'monat' : 'jahr', month: new Date().getMonth() + 1, pdfSize: 'a4', pdfLayout: 'half' }, load(KEY_UI) || {});
@@ -115,6 +116,7 @@
     $('#year').textContent = data.year;
     $('#profileSel').innerHTML = data.profiles.map(p => `<option value="${p.id}"${p.id === data.activeProfile ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
     $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+    $('#btnHelp').classList.toggle('on', ui.tab === 'hilfe');
   }
 
   // ---------------------------------------------------------------- Kalender
@@ -481,7 +483,7 @@
       <section class="card"><h3>Abwesenheitsgründe</h3><p class="small">Der erste Grund wird vom Urlaubsanspruch abgezogen. Umbenennen ändert auch die vorhandenen Einträge.</p>
         <div class="grid4">${p.reasons.map((r, i) => `<input data-reason="${i}" value="${esc(r)}">`).join('')}</div></section>
       <section class="card"><h3>Daten sichern und übertragen</h3>
-        <p class="small">Deine Einträge liegen nur in diesem Browser auf diesem Gerät. Mit „Exportieren“ erhältst du eine Sicherungsdatei, die du auf einem anderen Gerät mit „Importieren“ einlesen kannst.</p>
+        <p class="note sm"><b>💾 Deine Einträge liegen nur in diesem Browser auf diesem Gerät.</b> Auf anderen Geräten (Handy, anderer PC, Android-App) ist der Kalender leer, bis du dort deine Daten importierst. Mit „Daten exportieren“ erhältst du eine Datei, die du auf dem anderen Gerät mit „Daten importieren“ einliest. Sie ist zugleich deine Sicherung – exportiere am besten nach größeren Änderungen.</p>
         <div class="btnrow"><button class="btn primary" id="dExp">Daten exportieren</button><button class="btn" id="dImp">Daten importieren</button><input type="file" id="dFile" accept=".json,application/json" hidden>
         <button class="btn danger" id="dReset">Alles löschen</button></div></section>
       <p class="small muted">Jahreskalender Web ${APP_VERSION} · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>`;
@@ -578,11 +580,104 @@
   }
 
   // ---------------------------------------------------------------- Ablauf
+  // ---------------------------------------------------------------- Hilfe / Handbuch
+  const FEATURES = [
+    ['📄', 'PDF von A4 bis A0', 'Gestochen scharf in jeder Größe – ganzes Jahr auf einer Seite oder zwei Halbjahre mit größerer Schrift.'],
+    ['🏖️', 'Urlaubsplaner', 'Bis zu 8 Personen mit farbigen Balken. Urlaubstage werden nur an Arbeitstagen gezählt, Rest wird angezeigt.'],
+    ['🎒', 'Schulferien automatisch', 'Für alle 16 Bundesländer, werden selbst aus dem Internet nachgeladen.'],
+    ['🎉', 'Feiertage je Bundesland', 'Gesetzliche Feiertage werden passend zum Bundesland als frei markiert, dazu Fest- und Gedenktage.'],
+    ['🎂', 'Geburtstage mit Alter', 'Das Alter wird jedes Jahr automatisch ausgerechnet und hinter den Namen geschrieben.'],
+    ['💬', 'Kommentare im PDF', 'Maus über einen Urlaubsbalken oder Ferienstreifen: Name, Anlass, Anzahl Tage und Zeitraum erscheinen.'],
+    ['🌙', 'Mond, Jahreszeiten, KW', 'Mondphasen, Jahreszeitenbeginn mit Uhrzeit, Sommerzeit und Kalenderwochen – alles berechnet.'],
+    ['👥', 'Mehrere Profile', 'Z. B. ein privater und ein öffentlicher Kalender mit eigenen Einträgen und Einstellungen.'],
+    ['📴', 'Funktioniert offline', 'Einmal geöffnet, läuft die App auch ohne Internet. Deine Daten bleiben auf deinem Gerät.']
+  ];
+  function renderHilfe() {
+    const go = (tab, label, sub) => `<button class="btn sm" data-go="${tab}"${sub ? ` data-sub="${sub}"` : ''}>${label} →</button>`;
+    $('#main').innerHTML = `
+      <section class="card hero"><h2>Willkommen im Jahreskalender</h2>
+        <p>Dein Jahr auf einen Blick: Feiertage, Schulferien, Geburtstage, Termine und Urlaub – am Bildschirm und als PDF zum Aufhängen.</p></section>
+      <div class="note"><b>💾 Wichtig: Deine Daten liegen nur auf diesem Gerät.</b>
+        <p>Was du einträgst, wird nur in diesem Browser gespeichert – nicht im Internet. Auf dem Handy, einem anderen PC oder in einem anderen Browser ist der Kalender deshalb zunächst leer.
+        Um deine Daten dort zu nutzen, musst du sie hier <b>exportieren</b> und auf dem anderen Gerät <b>importieren</b>. Die Export-Datei ist gleichzeitig deine Sicherung, falls die Browserdaten einmal gelöscht werden.</p>
+        ${go('einstellungen', 'Jetzt exportieren')}</div>
+      <h3 class="hTitle">Das kann dein Jahreskalender</h3>
+      <div class="feat">${FEATURES.map(([i, t, s]) => `<div class="fcard"><span class="fi">${i}</span><b>${t}</b><p>${s}</p></div>`).join('')}</div>
+
+      <h3 class="hTitle">In 5 Schritten zum fertigen Kalender</h3>
+      <ol class="steps">
+        <li><b>Bundesland wählen.</b> Schulferien und gesetzliche Feiertage stellen sich dann von selbst ein. ${go('einstellungen', 'Einstellungen')}</li>
+        <li><b>Geburtstage und Termine eintragen.</b> Unter „Eingaben“ oder einfach im Kalender auf einen Tag tippen. ${go('eingaben', 'Geburtstage', 'geburtstage')}</li>
+        <li><b>Urlaub planen.</b> Personen mit Urlaubsanspruch anlegen und Abwesenheiten eintragen. ${go('eingaben', 'Abwesenheit', 'abwesenheit')}</li>
+        <li><b>PDF erstellen.</b> Oben auf den gelben Knopf „PDF“ – Größe und Aufteilung wählen, fertig. <button class="btn sm" id="hPdf">PDF →</button></li>
+        <li><b>Daten sichern.</b> Unter Einstellungen → „Daten exportieren“. Mit dieser Datei holst du deinen Kalender auch auf andere Geräte (dort „Daten importieren“). ${go('einstellungen', 'Einstellungen')}</li>
+      </ol>
+
+      <h3 class="hTitle">Die Bereiche der App</h3>
+      <div class="hsec">
+        <details open><summary>📅 Kalender</summary>
+          <p>Zeigt das ganze Jahr (12 Spalten) oder einen Monat – am Handy ist die Monatsansicht praktischer. Mit ‹ und › oben wechselst du das Jahr.</p>
+          <p><b>Auf einen Tag tippen</b> zeigt alle Einträge des Tages. Dort kannst du direkt einen Termin, Geburtstag oder eine Abwesenheit für diesen Tag anlegen.</p>
+          <p>Farben: <span class="sw" style="background:var(--sat)"></span> Samstag/freier Wochentag, <span class="sw" style="background:var(--sun)"></span> Sonntag, <span class="sw" style="background:var(--hol)"></span> freier Feiertag, <span class="sw" style="background:var(--fer)"></span> grüner Streifen am rechten Rand = Schulferien, farbige Balken = Abwesenheiten. Ein * vor dem Feiertag bedeutet arbeitsfrei.</p>
+          <p>Passt ein Eintrag nicht in die Zelle, wird die Schrift automatisch kleiner.</p></details>
+        <details><summary>📋 Liste</summary>
+          <p>Alle Geburtstage, Termine und Feiertage des Jahres untereinander, mit Suche. Über „Drucken“ bekommst du die Liste auf Papier.</p></details>
+        <details><summary>🏖️ Urlaub</summary>
+          <p>Übersicht je Person: Urlaubsanspruch, genommene Tage, Resturlaub und alle Abwesenheiten des Jahres. Gezählt werden nur Arbeitstage – Wochenenden und freie Feiertage nicht.</p>
+          <p>Unten im Kalender steht hinter jedem Namen z. B. „16/30“ = 16 von 30 Urlaubstagen genommen.</p></details>
+        <details><summary>✏️ Eingaben</summary>
+          <p><b>Geburtstage:</b> Name und Geburtsdatum mit Jahr – das Alter wird jedes Jahr neu berechnet. Mit „Kurzname“ legst du fest, was im Kalender steht.</p>
+          <p><b>Termine:</b> einmalig oder jährlich, auch über mehrere Tage (z. B. „Ramadan“ oder eine Messe). Die Art „freier Tag“ macht z. B. Brückentage arbeitsfrei, „Arbeitstag“ das Gegenteil.</p>
+          <p><b>Abwesenheit:</b> Personen mit Farbe und Urlaubsanspruch anlegen, dann Zeiträume mit Grund (Urlaub, Gleittage, Sonderurlaub, Krank) und optional einem Kommentar wie „Dubai“ eintragen.</p>
+          <p><b>Schulferien:</b> werden automatisch geladen. Hier kannst du sie für ein Bundesland neu laden oder prüfen.</p>
+          <p>Sortieren kannst du nach Datum (Jahr, Monat, Tag), nach Tag im Jahr oder nach Name.</p></details>
+        <details><summary>⚙️ Einstellungen</summary>
+          <p>Bundesland, welche Feiertage frei sind, was im Kalender erscheint, Arbeitstage, Farben, Überschrift und Legende. Außerdem Profile anlegen und deine Daten sichern.</p></details>
+        <details><summary>📄 PDF</summary>
+          <p><b>Ganzes Jahr</b> passt auf eine Seite quer, <b>zwei Halbjahre</b> auf zwei Seiten hoch mit größerer Schrift. Das PDF ist eine Vektorgrafik: Es bleibt auch in DIN A0 gestochen scharf und ist in A4 noch lesbar.</p>
+          <p><b>Kommentare:</b> Fährst du im Adobe Reader oder in Chrome mit der Maus über einen Urlaubsbalken oder Ferienstreifen, erscheinen die Details. Beim Ausdruck sind sie unsichtbar.</p></details>
+      </div>
+
+      <h3 class="hTitle">Häufige Fragen</h3>
+      <div class="hsec">
+        <details><summary>Wo sind meine Daten gespeichert?</summary><p>Nur in diesem Browser auf diesem Gerät. Niemand sonst sieht sie – auch nicht, wenn du den Link weitergibst. Andere bekommen einen leeren Kalender.</p></details>
+        <details><summary>Wie sichere ich meine Daten?</summary><p>Unter Einstellungen → „Daten exportieren“. Du erhältst eine Datei, die du aufbewahren solltest. <b>Wichtig:</b> Wenn du die Browserdaten löschst, sind die Einträge sonst weg. ${go('einstellungen', 'Zur Sicherung')}</p></details>
+        <details><summary>Wie bekomme ich meine Daten aufs Handy oder einen anderen PC?</summary><p>Am alten Gerät exportieren, die Datei aufs neue Gerät bringen (z. B. per E-Mail) und dort unter Einstellungen → „Daten importieren“ einlesen.</p></details>
+        <details><summary>Die Schulferien fehlen.</summary><p>Sie werden aus dem Internet geladen, sobald du online bist. Für weit entfernte Jahre sind sie oft noch nicht veröffentlicht. Unter Eingaben → Schulferien kannst du sie neu laden.</p></details>
+        <details><summary>Nach einem Update sieht alles gleich aus.</summary><p>Am PC einmal <b>Strg + F5</b> drücken, am Handy die App schließen und neu öffnen. Die Versionsnummer steht unten in den Einstellungen.</p></details>
+        <details><summary>Kann ich die App installieren?</summary><p>Ja. In Chrome oder Edge oben in der Adresszeile auf „Installieren“ klicken, am Handy im Menü „Zum Startbildschirm hinzufügen“. Für Android gibt es außerdem die App.</p></details>
+      </div>
+      <p class="small muted">Jahreskalender Web ${APP_VERSION} · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>`;
+    $$('[data-go]', $('#main')).forEach(b => b.onclick = () => { ui.tab = b.dataset.go; if (b.dataset.sub) ui.sub = b.dataset.sub; saveUI(); render(); window.scrollTo(0, 0); });
+    $('#hPdf').onclick = openPdfDialog;
+  }
+  // Begrüßung beim allerersten Start: Bundesland gleich hier wählen
+  function welcomeDialog() {
+    const dlg = $('#dlg'), p = prof();
+    $('#dlgTitle').textContent = 'Willkommen im Jahreskalender 👋';
+    $('#dlgBody').innerHTML = `<p>Schön, dass du da bist! Zwei Angaben, dann ist dein Kalender fertig eingerichtet:</p>
+      <label class="fld"><span>Dein Bundesland</span><select id="wBl">${Object.entries(C.BUNDESLAENDER).map(([k, v]) => `<option value="${k}"${k === p.bundesland ? ' selected' : ''}>${v}</option>`).join('')}</select>
+        <small>Schulferien und gesetzliche Feiertage stellen sich danach von selbst ein.</small></label>
+      <label class="fld"><span>Überschrift deines Kalenders</span><input id="wTitle" value="${esc(p.title)}"><small>Z. B. „Familie Muster“. Die Jahreszahl kommt automatisch dazu.</small></label>
+      <ul class="wlist"><li>📅 Auf einen Tag tippen, um etwas einzutragen</li><li>🏖️ Urlaub für bis zu 8 Personen planen</li><li>📄 Mit „PDF“ den Kalender in A4 bis A0 erzeugen</li><li>❓ Das Handbuch findest du jederzeit oben unter „?“</li></ul>
+      <p class="note sm"><b>💾 Gut zu wissen:</b> Deine Einträge werden nur auf diesem Gerät gespeichert. Um sie auf dem Handy oder einem anderen PC zu nutzen oder zu sichern, exportiere sie unter Einstellungen → „Daten exportieren“ und importiere die Datei auf dem anderen Gerät.</p>`;
+    $('#dlgFoot').innerHTML = '<button class="btn" id="wHelp">Handbuch ansehen</button><span class="sp"></span><button class="btn primary" id="wOk">Los geht’s</button>';
+    const apply = () => {
+      const bl = $('#wBl').value;
+      p.title = $('#wTitle').value.trim() || 'Jahreskalender';
+      if (bl !== p.bundesland) { p.bundesland = bl; p.holidays = C.holidaysForState(bl, p.holidays); }
+      ui.welcomed = true; saveUI(); dlg.close(); commit(); autoFerien();
+    };
+    $('#wOk').onclick = apply;
+    $('#wHelp').onclick = () => { apply(); ui.tab = 'hilfe'; saveUI(); render(); };
+    dlg.showModal();
+  }
+
   function commit(msg) { save(); rebuild(); render(); if (msg) toast(msg); }
   function render() {
     renderHeader();
     document.body.dataset.tab = ui.tab;
-    ({ kalender: renderKalender, liste: renderListe, abwesenheit: renderAbwesenheit, eingaben: renderEingaben, einstellungen: renderEinstellungen })[ui.tab]();
+    (({ kalender: renderKalender, liste: renderListe, abwesenheit: renderAbwesenheit, eingaben: renderEingaben, einstellungen: renderEinstellungen, hilfe: renderHilfe })[ui.tab] || renderKalender)();
   }
   // Android-App: Zurück-Taste und Drucken
   window.__androidBack = function () {
@@ -599,7 +694,9 @@
     $('#yNext').onclick = () => { data.year++; commit(); autoFerien(); };
     $('#profileSel').onchange = e => { data.activeProfile = e.target.value; commit(); autoFerien(); };
     $('#btnPdf').onclick = openPdfDialog;
+    $('#btnHelp').onclick = () => { ui.tab = 'hilfe'; saveUI(); render(); window.scrollTo(0, 0); };
     rebuild(); render(); autoFerien();
+    if (firstStart && !ui.welcomed) setTimeout(welcomeDialog, 200);
     // Schnellzugriff "PDF erstellen" aus dem Startmenü / App-Symbol
     if (/[?&]aktion=pdf\b/.test(location.search)) setTimeout(openPdfDialog, 300);
   }
