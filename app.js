@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.21';
+  const APP_VERSION = '1.0.22';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -264,7 +264,7 @@
   }
   function listTools(label, addFn) {
     return `<div class="listHead"><input type="search" id="q2" placeholder="Suchen …" value="${esc(ui.q2 || '')}">
-      <select id="sort"><option value="name"${ui.sort === 'name' ? ' selected' : ''}>nach Name</option><option value="date"${ui.sort !== 'name' ? ' selected' : ''}>nach Datum im Jahr</option></select>
+      <select id="sort"><option value="date"${ui.sort !== 'name' && ui.sort !== 'day' ? ' selected' : ''}>nach Datum (Jahr, Monat, Tag)</option><option value="day"${ui.sort === 'day' ? ' selected' : ''}>nach Tag im Jahr</option><option value="name"${ui.sort === 'name' ? ' selected' : ''}>nach Name</option></select>
       <button class="btn primary" id="btnAdd">+ ${label}</button></div>`;
   }
   function bindListTools(rerender, addFn) {
@@ -277,7 +277,7 @@
   function subGeburtstage() {
     const p = prof();
     const L = p.birthdays.map((b, i) => ({ b, i })).filter(x => matches(x.b, ['name', 'short']));
-    L.sort((a, b) => ui.sort === 'name' ? a.b.name.localeCompare(b.b.name, 'de') : a.b.date.slice(5).localeCompare(b.b.date.slice(5)));
+    L.sort((a, b) => ui.sort === 'name' ? a.b.name.localeCompare(b.b.name, 'de') : ui.sort === 'day' ? a.b.date.slice(5).localeCompare(b.b.date.slice(5)) : a.b.date.localeCompare(b.b.date) || a.b.name.localeCompare(b.b.name, 'de'));
     $('#subMain').innerHTML = listTools('Geburtstag') + `<p class="small">${p.birthdays.length} Einträge. Für Jahres- und Todestage das Ursprungsjahr eintragen, dann wird die Zahl der Jahre berechnet.</p>
       <table class="tbl click"><thead><tr><th>Name</th><th>Datum</th><th>im Kalender</th><th class="r">${data.year}</th></tr></thead><tbody>
       ${L.map(({ b, i }) => `<tr data-i="${i}"><td>${esc(b.name)}</td><td class="nw">${dateDE(b.date)}</td><td>${esc(b.short || '')}</td><td class="r">${data.year - C.yearOf(b.date)}</td></tr>`).join('')}</tbody></table>`;
@@ -297,7 +297,7 @@
   function subTermine() {
     const p = prof();
     const L = p.termine.map((t, i) => ({ t, i })).filter(x => matches(x.t, ['name', 'short']));
-    L.sort((a, b) => ui.sort === 'name' ? a.t.name.localeCompare(b.t.name, 'de') : (a.t.repeat === 'jährlich' ? a.t.from.slice(5) : a.t.from).localeCompare(b.t.repeat === 'jährlich' ? b.t.from.slice(5) : b.t.from));
+    L.sort((a, b) => ui.sort === 'name' ? a.t.name.localeCompare(b.t.name, 'de') : ui.sort === 'day' ? a.t.from.slice(5).localeCompare(b.t.from.slice(5)) : a.t.from.localeCompare(b.t.from) || a.t.name.localeCompare(b.t.name, 'de'));
     $('#subMain').innerHTML = listTools('Termin') + `<p class="small">${p.termine.length} Einträge.</p>
       <table class="tbl click"><thead><tr><th>Bezeichnung</th><th>von</th><th>bis</th><th>Wdh.</th><th>Art</th></tr></thead><tbody>
       ${L.map(({ t, i }) => `<tr data-i="${i}"><td>${esc(t.name)}${t.short && t.short !== t.name ? `<br><small>${esc(t.short)}</small>` : ''}</td><td class="nw">${dateDE(t.from)}</td><td class="nw">${t.to !== t.from ? dateDE(t.to) : ''}</td><td>${esc(t.repeat)}</td><td>${esc(t.art)}</td></tr>`).join('')}</tbody></table>`;
