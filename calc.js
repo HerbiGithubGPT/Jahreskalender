@@ -177,13 +177,20 @@
     const len = Math.max(0, diffDays(t.from, t.to || t.from));
     const res = [];
     if (t.repeat === 'jährlich') {
-      for (const yy of [y - 1, y]) {
+      // alle Vorkommen prüfen, die das Jahr y berühren (ein Termin kann bis zu 366 Tage dauern,
+      // also auch zwei Jahre vorher begonnen haben)
+      const y0 = y + '-01-01', y1 = y + '-12-31';
+      for (const yy of [y - 2, y - 1, y]) {
         let md = t.from.slice(5);
         if (md === '02-29' && !isLeap(yy)) md = '02-28';
         const from = yy + '-' + md, to = addDays(from, len);
         if (from < t.from) continue;   // jährliche Wiederholung erst ab dem eingetragenen Startdatum
-        if (yearOf(to) >= y && yearOf(from) <= y && (yy === y || yearOf(to) === y)) res.push({ from, to });
+        if (from <= y1 && to >= y0) res.push({ from, to });
       }
+      // ältere Einträge, deren Wiederholungen sich überschneiden: zu einem Zeitraum zusammenfassen,
+      // damit kein Tag doppelt erscheint
+      for (let i = res.length - 1; i > 0; i--)
+        if (res[i].from <= res[i - 1].to) { if (res[i].to > res[i - 1].to) res[i - 1].to = res[i].to; res.splice(i, 1); }
     } else if (yearOf(t.from) <= y && yearOf(t.to || t.from) >= y) res.push({ from: t.from, to: t.to || t.from });
     return res;
   }

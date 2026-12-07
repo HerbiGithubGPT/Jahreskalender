@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.29';
+  const APP_VERSION = '1.0.30';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -364,6 +364,8 @@
       const to = v.to || v.from;
       if (to < v.from) return 'Das Enddatum liegt vor dem Anfangsdatum.';
       if (C.diffDays(v.from, to) > 366) return 'Ein Termin darf höchstens ein Jahr dauern.';
+      if (v.repeat === 'jährlich' && to >= v.from.replace(/^\d{4}/, y => +y + 1))
+        return 'Ein jährlicher Termin muss vor dem gleichen Tag im Folgejahr enden, sonst überschneiden sich die Wiederholungen.';
       const o = { name: v.name, from: v.from, to, short: v.short, repeat: v.repeat, art: v.art };
       if (i >= 0) p.termine[i] = o; else p.termine.push(o); commit('Gespeichert.');
     }, i >= 0 ? { label: 'Löschen', onClick: () => { if (!confirmBox('„' + t.name + '“ löschen?')) return false; p.termine.splice(i, 1); commit('Gelöscht.'); } } : null);
