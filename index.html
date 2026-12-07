@@ -14,6 +14,13 @@
   // Service Worker sofort registrieren (Offline-Betrieb, von PWABuilder/Stores erkannt)
   if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
 </script>
+<script>
+  // Anonyme Besucherzählung (GoatCounter, ohne Cookies). Nur die Web-Version auf github.io, nicht die Android-App.
+  if (!window.AndroidApp && /github\.io$/.test(location.hostname)) {
+    var gc = document.createElement('script'); gc.async = true; gc.src = 'https://gc.zgo.at/count.js';
+    gc.setAttribute('data-goatcounter', 'https://herbig.goatcounter.com/count'); document.head.appendChild(gc);
+  }
+</script>
 </head>
 <body>
 <header class="top">
