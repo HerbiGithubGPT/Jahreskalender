@@ -283,11 +283,11 @@
       add(r.from, 'bot', { type: 'ferien', text: r.type + (r.from === r.to ? '' : ' Beginn') });
       if (r.to !== r.from) add(r.to, 'bot', { type: 'ferien', text: short + ' Ende' });
     });
-    if (show.geburtstage !== false) (prof.birthdays || []).forEach(b => {
+    if (show.geburtstage !== false) (prof.birthdays || []).forEach((b, bi) => {
       const r = birthdayInYear(b, y); if (r.age < 0) return;
-      add(r.date, 'mid', { type: 'geburtstag', text: (b.short || b.name) + (r.age > 0 ? '(' + r.age + ')' : ''), name: b.name, age: r.age, born: b.date });
+      add(r.date, 'mid', { type: 'geburtstag', text: (b.short || b.name) + (r.age > 0 ? '(' + r.age + ')' : ''), name: b.name, age: r.age, born: b.date, bi });
     });
-    if (show.termine !== false) (prof.termine || []).forEach(t => {
+    if (show.termine !== false) (prof.termine || []).forEach((t, ti) => {
       terminInYear(t, y).forEach(r => {
         // Wie in Excel: der Termin steht an JEDEM Tag seines Zeitraums im Kalender.
         // Nur der erste Tag im Jahr zählt für die Jahresliste (cont = Folgetag).
@@ -295,7 +295,7 @@
         let first = true;
         for (let s = r.from; s <= r.to; s = addDays(s, 1)) {
           if (!days[s]) continue;
-          add(s, 'mid', { type: 'termin', text: label, name: t.name, from: r.from, to: r.to, art: t.art, cont: !first });
+          add(s, 'mid', { type: 'termin', text: label, name: t.name, from: r.from, to: r.to, art: t.art, cont: !first, ti });
           first = false;
         }
       });
@@ -303,9 +303,9 @@
     if (show.mond !== false) moonPhases(y).forEach(m => { const d = days[m.date]; if (d) { d.moon = m; d.items.push({ type: 'mond', text: (m.full ? 'Vollmond' : 'Neumond') + ' ' + m.time + ' Uhr' }); } });
     if (show.kw !== false) Object.values(days).forEach(d => { if (dow(d.date) === 0 || d.date.endsWith('-01-01')) d.kw = isoWeek(d.date); });
     const stats = absenceStats(y, prof, work);
-    if (show.abwesenheit !== false) stats.forEach((st, pi) => st.entries.forEach(e => {
+    if (show.abwesenheit !== false) stats.forEach((st, pi) => st.entries.forEach((e, ei) => {
       for (let s = e.from; s <= (e.to || e.from); s = addDays(s, 1)) if (days[s]) {
-        days[s].abs.push({ pi, reason: e.reason, comment: e.comment || '', from: e.from, to: e.to || e.from, color: st.person.color, name: st.person.name, ri: Math.max(0, prof.reasons.indexOf(e.reason)) });
+        days[s].abs.push({ pi, ei, reason: e.reason, comment: e.comment || '', from: e.from, to: e.to || e.from, color: st.person.color, name: st.person.name, ri: Math.max(0, prof.reasons.indexOf(e.reason)) });
       }
     }));
     const workdays = Object.values(work).filter(Boolean).length;

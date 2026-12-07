@@ -92,7 +92,7 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .it.geburtstag { color: #1f4e79; }
 .it.jahreszeit, .it.mond, .it.ferit { color: var(--muted); font-size: 13px; }
 .absit { display: flex; align-items: center; gap: 6px; }
-.absit i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.absit i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 6px; }
 
 /* Listen, Karten, Formulare */
 .listHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
@@ -139,6 +139,9 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
 .dayList li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .dayList li.feiertag, .dayList li.gedenktag { color: #8a2b2b; }
 .dayList small { color: var(--muted); }
+.dayList li.ed { display: flex; align-items: center; gap: 10px; }
+.dayList li .dl { flex: 1; min-width: 0; }
+.dayList .edBtn { flex: none; padding: 4px 10px; font-size: 13px; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 120px); background: #1c2430; color: #fff; padding: 10px 16px; border-radius: 10px; max-width: 92vw; transition: transform .25s; z-index: 50; font-size: 14px; }
 .toast.show { transform: translate(-50%, 0); } .toast.err { background: var(--danger); }
 

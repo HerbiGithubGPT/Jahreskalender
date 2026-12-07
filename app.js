@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.30';
+  const APP_VERSION = '1.0.31';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -82,6 +82,13 @@
   function confirmBox(msg) { return window.confirm(msg); }
 
   // Dialog mit Formular. fields: [{key,label,type,options,required,value,help}]
+  // Wurde der Eintrag aus dem Tagesfenster geöffnet, danach wieder den Tag anzeigen
+  let returnToDay = null;
+  function closeForm() {
+    $('#dlg').close();
+    if (returnToDay && Y.days[returnToDay]) { const s = returnToDay; returnToDay = null; dayDialog(s); } else returnToDay = null;
+  }
+  $('#dlg').addEventListener('cancel', () => { returnToDay = null; });   // Esc: nicht zurückspringen
   function formDialog(title, fields, onSave, extraBtn) {
     const dlg = $('#dlg');
     $('#dlgTitle').textContent = title;
@@ -96,8 +103,8 @@
     }).join('') + '<p class="dlgErr" id="dlgErr"></p>';
     const foot = $('#dlgFoot');
     foot.innerHTML = (extraBtn ? `<button class="btn danger" id="dlgExtra">${esc(extraBtn.label)}</button>` : '') + '<span class="sp"></span><button class="btn" id="dlgCancel">Abbrechen</button><button class="btn primary" id="dlgOk">Speichern</button>';
-    $('#dlgCancel').onclick = () => dlg.close();
-    if (extraBtn) $('#dlgExtra').onclick = () => { if (extraBtn.onClick() !== false) dlg.close(); };
+    $('#dlgCancel').onclick = closeForm;
+    if (extraBtn) $('#dlgExtra').onclick = () => { if (extraBtn.onClick() !== false) closeForm(); };
     $('#dlgOk').onclick = () => {
       const vals = {};
       fields.forEach(f => { const el = $('#f_' + f.key); vals[f.key] = f.type === 'number' ? (el.value === '' ? '' : +el.value) : el.value.trim(); });
@@ -105,7 +112,7 @@
       if (miss) { $('#dlgErr').textContent = 'Bitte „' + miss.label + '“ ausfüllen.'; return; }
       const err = onSave(vals);
       if (err) { $('#dlgErr').textContent = err; return; }
-      dlg.close();
+      closeForm();
     };
     dlg.showModal();
     const first = body.querySelector('input,select'); if (first && window.matchMedia('(pointer:fine)').matches) first.focus();
@@ -238,13 +245,29 @@
     const d = Y.days[s];
     const dlg = $('#dlg');
     $('#dlgTitle').textContent = C.fmt.deLong(s);
-    const rows = d.items.map(it => `<li class="${it.type}">${esc(lineText(it))}${it.type === 'geburtstag' && it.age > 0 ? ` <small>(* ${dateDE(it.born)})</small>` : ''}${it.type === 'termin' && it.from !== it.to ? ` <small>${dateDE(it.from)} – ${dateDE(it.to)}</small>` : ''}</li>`)
-      .concat(d.abs.map(a => `<li class="absit"><i style="background:${esc(a.color)}"></i>${esc(a.name)}: ${esc(a.reason)}${a.comment ? ' – ' + esc(a.comment) : ''} <small>${dateDE(a.from)} – ${dateDE(a.to)}</small></li>`))
-      .concat(d.ferien ? [`<li class="ferit">${esc(d.ferien)}</li>`] : []);
+    // Eigene Einträge (Geburtstag, Termin, Abwesenheit) und Ferien bekommen einen „Ändern“-Knopf
+    const edBtn = (key, label) => `<button class="btn sm edBtn" data-ed="${key}" aria-label="${esc(label)} ändern">✏️ Ändern</button>`;
+    const li = (cls, html, key, label) => `<li class="${cls}${key ? ' ed' : ''}"><span class="dl">${html}</span>${key ? edBtn(key, label) : ''}</li>`;
+    const rows = d.items.map(it => {
+      const html = esc(lineText(it)) + (it.type === 'geburtstag' && it.age > 0 ? ` <small>(* ${dateDE(it.born)})</small>` : '') + (it.type === 'termin' && it.from !== it.to ? ` <small>${dateDE(it.from)} – ${dateDE(it.to)}</small>` : '');
+      const key = it.type === 'geburtstag' && it.bi != null ? 'g' + it.bi : it.type === 'termin' && it.ti != null ? 't' + it.ti : '';
+      return li(it.type, html, key, it.name || it.text);
+    })
+      .concat(d.abs.map(a => li('absit', `<i style="background:${esc(a.color)}"></i>${esc(a.name)}: ${esc(a.reason)}${a.comment ? ' – ' + esc(a.comment) : ''} <small>${dateDE(a.from)} – ${dateDE(a.to)}</small>`, 'a' + a.pi + '_' + a.ei, a.name + ' ' + a.reason)))
+      .concat(d.ferien ? [li('ferit', esc(d.ferien), 'f', d.ferien)] : []);
     $('#dlgBody').innerHTML = `<p class="dayInfo">${d.work ? 'Arbeitstag' : 'arbeitsfreier Tag'}${d.kw || C.isoWeek(s) ? ' · KW ' + C.isoWeek(s) : ''}</p>
       ${rows.length ? `<ul class="dayList">${rows.join('')}</ul>` : '<p class="muted">Keine Einträge.</p>'}`;
     $('#dlgFoot').innerHTML = `<button class="btn" data-add="termin">+ Termin</button><button class="btn" data-add="geb">+ Geburtstag</button><button class="btn" data-add="abw">+ Abwesenheit</button><span class="sp"></span><button class="btn primary" id="dlgCancel">Schließen</button>`;
     $('#dlgCancel').onclick = () => dlg.close();
+    $$('[data-ed]', $('#dlgBody')).forEach(b => b.onclick = () => {
+      const k = b.dataset.ed;
+      dlg.close();
+      if (k === 'f') { ui.tab = 'eingaben'; ui.sub = 'ferien'; saveUI(); render(); window.scrollTo(0, 0); return; }
+      returnToDay = s;   // nach Speichern/Abbrechen wieder zu diesem Tag
+      if (k[0] === 'g') editGeburtstag(+k.slice(1));
+      else if (k[0] === 't') editTermin(+k.slice(1));
+      else { const [pi, ei] = k.slice(1).split('_').map(Number); editAbwesenheit(pi, ei); }
+    });
     $$('[data-add]', $('#dlgFoot')).forEach(b => b.onclick = () => {
       dlg.close();
       if (b.dataset.add === 'termin') editTermin(-1, { from: s, to: s });
