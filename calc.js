@@ -181,6 +181,7 @@
         let md = t.from.slice(5);
         if (md === '02-29' && !isLeap(yy)) md = '02-28';
         const from = yy + '-' + md, to = addDays(from, len);
+        if (from < t.from) continue;   // jährliche Wiederholung erst ab dem eingetragenen Startdatum
         if (yearOf(to) >= y && yearOf(from) <= y && (yy === y || yearOf(to) === y)) res.push({ from, to });
       }
     } else if (yearOf(t.from) <= y && yearOf(t.to || t.from) >= y) res.push({ from: t.from, to: t.to || t.from });

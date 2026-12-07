@@ -40,13 +40,16 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .seg button.on { background: var(--blue2); color: #fff; }
 .kalTitle { margin: 4px 0 6px; font-size: 20px; }
 .yearWrap { overflow-x: auto; background: #fff; border: 1px solid #000; }
-.year { display: grid; grid-template-columns: repeat(12, minmax(118px, 1fr)); min-width: 1420px; font-family: "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, sans-serif; }
+.year { display: grid; grid-template-columns: repeat(12, minmax(92px, 1fr)); min-width: 1110px; font-family: "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, sans-serif; }
 .mcol { border-left: 1px solid #000; }
 .mcol:first-child { border-left: 0; }
 .mhead { text-align: center; font-weight: 700; font-size: 15px; padding: 3px 0; border-bottom: 1px solid #000; }
 .day { position: relative; display: flex; height: 36px; border-bottom: 1px solid #c9ced4; cursor: pointer; }
 .day:hover { background: #fff8e1; }
 .day.empty { background: #f2f2f2; cursor: default; }
+[data-d]:focus-visible { outline: 3px solid var(--blue2); outline-offset: -3px; z-index: 4; }
+@keyframes jkFlash { 0%, 60% { box-shadow: inset 0 0 0 3px #f0b429, 0 0 0 4px rgba(240,180,41,.5); } 100% { box-shadow: none; } }
+.flash { animation: jkFlash 1.8s ease-out; z-index: 4; }
 .day.today { outline: 2px solid #f0b429; outline-offset: -2px; z-index: 1; }
 .day .dn { width: 31px; flex: none; padding: 2px 2px; font-size: 11.5px; line-height: 1.15; border-right: 1px solid #e1e4e8; }
 .day .dn b { display: block; white-space: nowrap; }
@@ -61,6 +64,9 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .day .abs { position: absolute; right: 9px; top: 0; bottom: -1px; display: flex; gap: 2px; z-index: 2; pointer-events: none; }   /* Urlaubsbalken ueber dem Text */
 .day .abs i { width: 5px; opacity: .55; }
 .kalFoot { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 12px; align-items: flex-start; }
+.tblWrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tblWrap > .tbl { min-width: 100%; }
+.ferTab { overflow-x: auto; }
 .ferTab h3 { font-size: 14px; margin: 0 0 6px; }
 .ferGrid { display: grid; grid-template-columns: repeat(6, auto); border: 1px solid #000; font-size: 12px; }
 .ferGrid div { display: flex; flex-direction: column; text-align: center; border-left: 1px solid #000; }
@@ -167,8 +173,15 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
   .top .btn.icon { padding: 4px 9px; }
   .top .btn.help { width: 34px; padding: 4px 0; }
   .top .btn.primary { padding: 8px 10px; }
-  .tabs { top: 54px; }
-  .tabs button { padding: 10px 9px; font-size: 14px; }
+  /* Handy: Reiter als Leiste unten, alle fünf immer sichtbar */
+  .tabs { position: fixed; top: auto; bottom: 0; left: 0; right: 0; z-index: 30; gap: 0; overflow: visible;
+    border-top: 1px solid var(--line); border-bottom: 0; box-shadow: 0 -2px 10px rgba(0,0,0,.06); padding-bottom: env(safe-area-inset-bottom); }
+  .tabs button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 2px 6px;
+    font-size: 11px; border-bottom: 0; border-top: 3px solid transparent; overflow: hidden; text-overflow: ellipsis; }
+  .tabs button .ti { font-size: 20px; line-height: 1.1; }
+  .tabs button.on { border-top-color: var(--blue2); border-bottom: 0; background: #f2f6fb; }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
   main { padding: 10px; }
   .grid2, .grid4 { grid-template-columns: 1fr; }
   .chks, .chks.c3, .chks.c4 { grid-template-columns: 1fr 1fr; }

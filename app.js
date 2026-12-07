@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.27';
+  const APP_VERSION = '1.0.29';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -132,7 +132,7 @@
     const head = `<div class="kalTools">
       <div class="seg"><button data-view="jahr" class="${ui.view === 'jahr' ? 'on' : ''}">Jahr</button><button data-view="monat" class="${ui.view === 'monat' ? 'on' : ''}">Monat</button></div>
       <span class="info">${Y.workdays} Arbeitstage · ${Y.freedays} freie Tage</span>
-      <button class="btn primary" id="btnPdf2">PDF erstellen</button></div>`;
+      <button class="btn" id="btnToday" title="Zum heutigen Tag springen">📍 Heute</button></div>`;
     let body = '';
     if (ui.view === 'jahr') {
       body = `<h2 class="kalTitle">${esc((p.title || 'Jahreskalender') + ' ' + y)}</h2><div class="yearWrap"><div class="year">`;
@@ -169,12 +169,21 @@
     }
     $('#main').innerHTML = head + body;
     $$('.seg button').forEach(b => b.onclick = () => { ui.view = b.dataset.view; saveUI(); render(); });
-    $('#btnPdf2').onclick = openPdfDialog;
+    $('#btnToday').onclick = goToday;
     if ($('#mPrev')) {
       $('#mPrev').onclick = () => { if (ui.month === 1) { ui.month = 12; data.year--; save(); rebuild(); } else ui.month--; saveUI(); render(); };
       $('#mNext').onclick = () => { if (ui.month === 12) { ui.month = 1; data.year++; save(); rebuild(); } else ui.month++; saveUI(); render(); };
     }
-    $$('[data-d]', $('#main')).forEach(el => el.onclick = () => dayDialog(el.dataset.d));
+    $$('[data-d]', $('#main')).forEach(el => {
+      el.onclick = () => dayDialog(el.dataset.d);
+      // per Tastatur bedienbar: Tab zum Tag, Enter oder Leertaste öffnet die Details
+      el.tabIndex = 0; el.setAttribute('role', 'button');
+      el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dayDialog(el.dataset.d); } };
+    });
+    if (jumpToday) { jumpToday = false; requestAnimationFrame(() => {
+      const el = $('[data-d="' + todayISO() + '"]', $('#main'));
+      if (el) { el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); }
+    }); }
     if (ui.view === 'jahr') requestAnimationFrame(fitCells);
   }
   // Text in den Tageszellen: bis zum Rand schreiben, bei Platzmangel Schrift verkleinern
@@ -204,6 +213,13 @@
       h += a ? `<i style="background:${esc(a.color)}" title="${esc(C.absenceTip(a.name, a))}"></i>` : '<i></i>';
     }
     return h;
+  }
+  // „Heute“: aktuelles Jahr und (in der Monatsansicht) aktuellen Monat zeigen und zum Tag scrollen
+  let jumpToday = false;
+  function goToday() {
+    const t = new Date(), yNow = t.getFullYear();
+    ui.month = t.getMonth() + 1; saveUI(); jumpToday = true;
+    if (data.year !== yNow) { data.year = yNow; commit(); autoFerien(); } else render();
   }
   function todayISO() { const t = new Date(); return C.iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
   function kalFooter() {
@@ -239,7 +255,7 @@
   }
 
   // ---------------------------------------------------------------- Jahresliste
-  function renderListe() {
+  function renderListe(onlyRes) {
     const q = (ui.q || '').toLowerCase();
     const rows = [];
     Object.values(Y.days).forEach(d => d.items.forEach(it => {
@@ -250,12 +266,15 @@
       if (it.type === 'jahreszeit' && it.time) txt += ' (' + it.time + ' Uhr)';
       if (!q || txt.toLowerCase().includes(q)) rows.push({ d: d.date, t: txt, type: it.type });
     }));
-    $('#main').innerHTML = `<div class="listHead"><h2>Jahrestage, Geburtstage und Termine ${data.year}</h2>
-      <input type="search" id="q" placeholder="Suchen …" value="${esc(ui.q || '')}"><button class="btn" onclick="window.print()">Drucken</button></div>
-      <table class="tbl"><thead><tr><th>Datum</th><th>Ereignis</th></tr></thead><tbody>
+    const res = `<table class="tbl"><thead><tr><th>Datum</th><th>Ereignis</th></tr></thead><tbody>
       ${rows.map(r => `<tr class="${r.type}"><td class="nw">${C.WD[C.dow(r.d)]} ${dateDE(r.d)}</td><td>${esc(r.t)}</td></tr>`).join('')}
       </tbody></table>${rows.length ? '' : '<p class="muted">Keine Einträge.</p>'}`;
-    const qi = $('#q'); qi.oninput = () => { ui.q = qi.value; const pos = qi.selectionStart; renderListe(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
+    // Bei der Suche nur die Trefferliste erneuern, das Suchfeld bleibt stehen
+    if (onlyRes && $('#lRes')) { $('#lRes').innerHTML = res; return; }
+    $('#main').innerHTML = `<div class="listHead"><h2>Jahrestage, Geburtstage und Termine ${data.year}</h2>
+      <input type="search" id="q" placeholder="Suchen …" value="${esc(ui.q || '')}"><button class="btn" onclick="window.print()">Drucken</button></div>
+      <div id="lRes">${res}</div>`;
+    const qi = $('#q'); qi.oninput = () => { ui.q = qi.value; renderListe(true); };
   }
 
   // ---------------------------------------------------------------- Abwesenheitsliste
@@ -290,20 +309,23 @@
       <button class="btn primary" id="btnAdd">+ ${label}</button></div>`;
   }
   function bindListTools(rerender, addFn) {
-    const q = $('#q2'); q.oninput = () => { ui.q2 = q.value; const pos = q.selectionStart; rerender(); const n = $('#q2'); n.focus(); n.setSelectionRange(pos, pos); };
+    const q = $('#q2'); q.oninput = () => { ui.q2 = q.value; rerender(true); };   // nur Treffer erneuern
     $('#sort').onchange = e => { ui.sort = e.target.value; saveUI(); rerender(); };
     $('#btnAdd').onclick = addFn;
   }
   const matches = (o, keys) => !ui.q2 || keys.some(k => String(o[k] || '').toLowerCase().includes(ui.q2.toLowerCase()));
 
-  function subGeburtstage() {
+  function subGeburtstage(onlyRes) {
     const p = prof();
     const L = p.birthdays.map((b, i) => ({ b, i })).filter(x => matches(x.b, ['name', 'short']));
     L.sort((a, b) => ui.sort === 'name' ? a.b.name.localeCompare(b.b.name, 'de') : ui.sort === 'day' ? a.b.date.slice(5).localeCompare(b.b.date.slice(5)) : a.b.date.localeCompare(b.b.date) || a.b.name.localeCompare(b.b.name, 'de'));
-    $('#subMain').innerHTML = listTools('Geburtstag') + `<p class="small">${p.birthdays.length} Einträge. Für Jahres- und Todestage das Ursprungsjahr eintragen, dann wird die Zahl der Jahre berechnet.</p>
-      <table class="tbl click"><thead><tr><th>Name</th><th>Datum</th><th>im Kalender</th><th class="r">${data.year}</th></tr></thead><tbody>
+    const res = `<table class="tbl click"><thead><tr><th>Name</th><th>Datum</th><th>im Kalender</th><th class="r">${data.year}</th></tr></thead><tbody>
       ${L.map(({ b, i }) => `<tr data-i="${i}"><td>${esc(b.name)}</td><td class="nw">${dateDE(b.date)}</td><td>${esc(b.short || '')}</td><td class="r">${data.year - C.yearOf(b.date)}</td></tr>`).join('')}</tbody></table>`;
-    bindListTools(subGeburtstage, () => editGeburtstag(-1));
+    if (!(onlyRes && $('#subRes'))) {
+      $('#subMain').innerHTML = listTools('Geburtstag') + `<p class="small">${p.birthdays.length} Einträge. Für Jahres- und Todestage das Ursprungsjahr eintragen, dann wird die Zahl der Jahre berechnet.</p><div id="subRes"></div>`;
+      bindListTools(subGeburtstage, () => editGeburtstag(-1));
+    }
+    $('#subRes').innerHTML = res;
     $$('tr[data-i]').forEach(tr => tr.onclick = () => editGeburtstag(+tr.dataset.i));
   }
   function editGeburtstag(i, preset) {
@@ -316,14 +338,17 @@
     i >= 0 ? { label: 'Löschen', onClick: () => { if (!confirmBox('„' + b.name + '“ löschen?')) return false; p.birthdays.splice(i, 1); commit('Gelöscht.'); } } : null);
   }
 
-  function subTermine() {
+  function subTermine(onlyRes) {
     const p = prof();
     const L = p.termine.map((t, i) => ({ t, i })).filter(x => matches(x.t, ['name', 'short']));
     L.sort((a, b) => ui.sort === 'name' ? a.t.name.localeCompare(b.t.name, 'de') : ui.sort === 'day' ? a.t.from.slice(5).localeCompare(b.t.from.slice(5)) : a.t.from.localeCompare(b.t.from) || a.t.name.localeCompare(b.t.name, 'de'));
-    $('#subMain').innerHTML = listTools('Termin') + `<p class="small">${p.termine.length} Einträge.</p>
-      <table class="tbl click"><thead><tr><th>Bezeichnung</th><th>von</th><th>bis</th><th>Wdh.</th><th>Art</th></tr></thead><tbody>
+    const res = `<table class="tbl click"><thead><tr><th>Bezeichnung</th><th>von</th><th>bis</th><th>Wdh.</th><th>Art</th></tr></thead><tbody>
       ${L.map(({ t, i }) => `<tr data-i="${i}"><td>${esc(t.name)}${t.short && t.short !== t.name ? `<br><small>${esc(t.short)}</small>` : ''}</td><td class="nw">${dateDE(t.from)}</td><td class="nw">${t.to !== t.from ? dateDE(t.to) : ''}</td><td>${esc(t.repeat)}</td><td>${esc(t.art)}</td></tr>`).join('')}</tbody></table>`;
-    bindListTools(subTermine, () => editTermin(-1));
+    if (!(onlyRes && $('#subRes'))) {
+      $('#subMain').innerHTML = listTools('Termin') + `<p class="small">${p.termine.length} Einträge.</p><div id="subRes"></div>`;
+      bindListTools(subTermine, () => editTermin(-1));
+    }
+    $('#subRes').innerHTML = res;
     $$('tr[data-i]').forEach(tr => tr.onclick = () => editTermin(+tr.dataset.i));
   }
   function editTermin(i, preset) {
@@ -405,7 +430,7 @@
     });
     h += '</tbody></table>';
     $('#subMain').innerHTML = h;
-    $('#blSel').onchange = e => { p.bundesland = e.target.value; commit('Bundesland gespeichert.'); };
+    $('#blSel').onchange = e => changeBundesland(e.target.value);
     $('#btnLoad').onclick = () => loadFerien(bl, years[0], years[2], true);
     $$('td[data-y]').forEach(td => td.onclick = () => {
       const y = td.dataset.y, t = td.dataset.t, r = (f[y] || {})[t] || ['', ''];
@@ -460,6 +485,15 @@
   }
 
   // ---------------------------------------------------------------- Einstellungen
+  // Bundesland wechseln (Einstellungen und Schulferien): Schulferien und gesetzliche Feiertage gemeinsam umstellen
+  function changeBundesland(bl) {
+    const p = prof(), name = C.BUNDESLAENDER[bl] || bl;
+    const nv = C.holidaysForState(bl, p.holidays);
+    const diff = C.HOLIDAY_KEYS.filter(k => !!nv[k] !== !!p.holidays[k]);
+    p.bundesland = bl; p.holidays = nv;
+    commit(name + ': Schulferien und Feiertage übernommen' + (diff.length ? ' (' + diff.map(k => (nv[k] ? '+ ' : '– ') + k).join(', ') + ')' : '') + '.');
+    autoFerien();
+  }
   function renderEinstellungen() {
     const p = prof();
     const hol = C.HOLIDAY_KEYS.map(k => `<label class="chk"><input type="checkbox" data-hol="${esc(k)}"${p.holidays[k] ? ' checked' : ''}><span>${esc(k)}</span></label>`).join('');
@@ -492,14 +526,7 @@
     $$('[data-show]').forEach(c => c.onchange = () => { p.show[c.dataset.show] = c.checked; commit(); });
     $$('[data-hol]').forEach(c => c.onchange = () => { p.holidays[c.dataset.hol] = c.checked; commit(); });
     // Bundesland wählen: Schulferien und gesetzliche Feiertage werden direkt umgestellt
-    $('#blSel2').onchange = e => {
-      const bl = e.target.value, name = C.BUNDESLAENDER[bl] || bl;
-      const nv = C.holidaysForState(bl, p.holidays);
-      const diff = C.HOLIDAY_KEYS.filter(k => !!nv[k] !== !!p.holidays[k]);
-      p.bundesland = bl; p.holidays = nv;
-      commit(name + ': Schulferien und Feiertage übernommen' + (diff.length ? ' (' + diff.map(k => (nv[k] ? '+ ' : '– ') + k).join(', ') + ')' : '') + '.');
-      autoFerien();
-    };
+    $('#blSel2').onchange = e => changeBundesland(e.target.value);
     $$('[data-wd]').forEach(c => c.onchange = () => { p.weekdays[+c.dataset.wd] = c.checked; commit(); });
     $$('[data-col]').forEach(c => c.onchange = () => { p.colors[c.dataset.col] = c.value; commit(); });
     $$('[data-reason]').forEach(c => c.onchange = () => {
@@ -674,6 +701,11 @@
   }
 
   function commit(msg) { save(); rebuild(); render(); if (msg) toast(msg); }
+  // breite Tabellen am Handy seitlich scrollbar machen statt abzuschneiden (auch bei Teil-Neuaufbau)
+  function wrapTables() {
+    $$('table.tbl', $('#main')).forEach(t => { if (!t.parentElement.classList.contains('tblWrap')) { const w = document.createElement('div'); w.className = 'tblWrap'; t.before(w); w.append(t); } });
+  }
+  new MutationObserver(wrapTables).observe($('#main'), { childList: true, subtree: true });
   function render() {
     renderHeader();
     document.body.dataset.tab = ui.tab;
