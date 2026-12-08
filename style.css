@@ -124,6 +124,9 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .chks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 14px; }
 .chks.c3 { grid-template-columns: repeat(3, 1fr); } .chks.c4 { grid-template-columns: repeat(4, 1fr); }
 .chk, .colr { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; cursor: pointer; }
+.chks.holCols { display: block; columns: 3; column-gap: 14px; }
+.chks.holCols .chk { break-inside: avoid; }
+.chk .hd { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 .chk input { width: 18px; height: 18px; min-height: 0; }
 .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .inl { display: flex; align-items: center; gap: 8px; margin-right: auto; }
@@ -188,6 +191,7 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
   main { padding: 10px; }
   .grid2, .grid4 { grid-template-columns: 1fr; }
   .chks, .chks.c3, .chks.c4 { grid-template-columns: 1fr 1fr; }
+  .chks.holCols { columns: 1; }
   .kpis { grid-template-columns: repeat(2, 1fr); }
 }
 @media print {

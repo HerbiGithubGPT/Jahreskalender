@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.31';
+  const APP_VERSION = '1.0.32';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -521,7 +521,10 @@
   }
   function renderEinstellungen() {
     const p = prof();
-    const hol = C.HOLIDAY_KEYS.map(k => `<label class="chk"><input type="checkbox" data-hol="${esc(k)}"${p.holidays[k] ? ' checked' : ''}><span>${esc(k)}</span></label>`).join('');
+    // Feiertage in der Reihenfolge des angezeigten Jahres (Ostern & Co. wandern), mit Datum
+    const hDate = {}; (Y.hols || []).forEach(h => { const k = h.key || h.name; if (!hDate[k]) hDate[k] = h.date; });
+    const hol = C.HOLIDAY_KEYS.slice().sort((a, b) => (hDate[a] || '9').localeCompare(hDate[b] || '9'))
+      .map(k => `<label class="chk"><input type="checkbox" data-hol="${esc(k)}"${p.holidays[k] ? ' checked' : ''}><span>${esc(k)}${hDate[k] ? ` <small class="hd">${C.WD[C.dow(hDate[k])]} ${hDate[k].slice(8, 10)}.${hDate[k].slice(5, 7)}.</small>` : ''}</span></label>`).join('');
     const show = Object.entries(SHOW_LABELS).map(([k, v]) => `<label class="chk"><input type="checkbox" data-show="${k}"${p.show[k] !== false ? ' checked' : ''}><span>${v}</span></label>`).join('');
     const wd = C.WD_LONG.map((n, i) => `<label class="chk"><input type="checkbox" data-wd="${i}"${p.weekdays[i] ? ' checked' : ''}><span>${n}</span></label>`).join('');
     const col = [['sat', 'Samstag / freier Wochentag'], ['sun', 'Sonntag'], ['holiday', 'Freier Feiertag'], ['ferien', 'Schulferien']].map(([k, l]) => `<label class="colr"><input type="color" data-col="${k}" value="${esc(p.colors[k])}"><span>${l}</span></label>`).join('');
@@ -533,7 +536,7 @@
         <label class="fld"><span>Legende Zeile 2</span><input id="pLeg2" value="${esc(p.legend[1] || '')}"></label></div>
         <div class="btnrow"><button class="btn" id="pNew">Neues Profil</button><button class="btn" id="pCopy">Profil kopieren</button><button class="btn danger" id="pDel"${data.profiles.length < 2 ? ' disabled' : ''}>Profil löschen</button></div></section>
       <section class="card"><h3>Was im Kalender erscheint</h3><div class="chks">${show}</div></section>
-      <section class="card"><h3>Feiertage, die arbeitsfrei sind</h3><p class="small">Angehakt = freier Tag (Feld wird eingefärbt, zählt nicht als Arbeitstag). Nicht angehakt = Gedenktag bzw. Arbeitstag.</p><div class="chks c3">${hol}</div>
+      <section class="card"><h3>Feiertage, die arbeitsfrei sind</h3><p class="small">Angehakt = freier Tag (Feld wird eingefärbt, zählt nicht als Arbeitstag). Nicht angehakt = Gedenktag bzw. Arbeitstag. Reihenfolge und Daten für ${data.year}.</p><div class="chks holCols">${hol}</div>
         <div class="btnrow" style="margin-top:12px;align-items:center"><label class="inl" style="margin-right:0">Bundesland
           <select id="blSel2">${Object.entries(C.BUNDESLAENDER).map(([k, v]) => `<option value="${k}"${k === p.bundesland ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
         <p class="small">Beim Wechsel des Bundeslands werden die <b>Schulferien</b> und die <b>gesetzlichen Feiertage</b> automatisch angepasst. Heiligabend, Silvester und Rosenmontag bleiben, wie du sie eingestellt hast.</p></section>
