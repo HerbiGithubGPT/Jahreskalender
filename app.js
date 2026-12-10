@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.37';
+  const APP_VERSION = '1.0.38';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -274,7 +274,7 @@
       const r = Y.ferien.filter(f => f.type === t && f.year === data.year);
       return `<div><b>${FERIEN_KURZ[t] || t}</b><span>${r.length ? r.map(f => C.fmt.deShort(f.from) + ' – ' + C.fmt.deShort(f.to)).join(', ') : '–'}</span></div>`;
     }).join('');
-    const pers = Y.stats.filter(s => s.entries.some(e => e.inYear)).map(s => `<span class="pl"><i style="background:${esc(s.person.color)}"></i>${esc(s.person.name)} <b title="genommene Urlaubstage / Urlaubstage im Jahr">${s.urlaub}/${s.person.days}</b></span>`).join('');
+    const pers = Y.stats.filter(s => s.entries.some(e => e.inYear)).map(s => `<span class="pl"><i style="background:${esc(s.person.color)}"></i>${esc(s.person.name)} <b title="${s.person.days ? 'genommene Urlaubstage / Urlaubstage im Jahr' : 'genommene Urlaubstage'}">${s.urlaub}${s.person.days ? '/' + s.person.days : ''}</b></span>`).join('');
     return `<div class="kalFoot">
       ${p.show.ferien !== false ? `<div class="ferTab"><h3>Schulferien ${esc(C.BUNDESLAENDER[p.bundesland] || '')} ${data.year}</h3><div class="ferGrid">${fer}</div></div>` : ''}
       <div class="leg">${(p.legend || []).filter(Boolean).map(l => `<div>${esc(l)}</div>`).join('')}${pers ? `<div>${pers}</div>` : ''}
@@ -403,8 +403,8 @@
       const ent = pp.entries.map((e, i) => ({ e, i, s: st.entries[i] })).sort((a, b) => a.e.from < b.e.from ? 1 : -1);
       h += `<section class="card"><h3><i class="dot" style="background:${esc(pp.color)}"></i>${esc(pp.name)}
         <span class="sp"></span><button class="btn sm" data-ep="${pi}">Person bearbeiten</button><button class="btn sm primary" data-na="${pi}">+ Abwesenheit</button></h3>
-        <div class="kpis"><div><b>${pp.days}</b><span>Urlaubsanspruch</span></div><div><b>${st.urlaub}</b><span>${esc(p.reasons[0])} genommen</span></div>
-        <div class="${st.rest < 0 ? 'neg' : ''}"><b>${st.rest}</b><span>Resturlaub</span></div><div><b>${st.total}</b><span>Abwesend gesamt</span></div></div>
+        <div class="kpis">${pp.days ? `<div><b>${pp.days}</b><span>Urlaubsanspruch</span></div>` : ''}<div><b>${st.urlaub}</b><span>${esc(p.reasons[0])} genommen</span></div>
+        ${pp.days ? `<div class="${st.rest < 0 ? 'neg' : ''}"><b>${st.rest}</b><span>Resturlaub</span></div>` : ''}<div><b>${st.total}</b><span>Abwesend gesamt</span></div></div>
         <p class="small">${p.reasons.map(r => esc(r) + ': ' + (st.byReason[r] || 0)).join(' · ')}</p>
         ${ent.length ? `<table class="tbl click"><thead><tr><th>Grund</th><th>von</th><th>bis</th><th class="r">Tage</th></tr></thead><tbody>${ent.map(({ e, i, s }) => `<tr data-p="${pi}" data-i="${i}"${s && s.inYear ? '' : ' class="other"'}><td>${esc(e.reason)}${e.comment ? `<br><small>${esc(e.comment)}</small>` : ''}</td><td class="nw">${C.fmt.deShort(e.from)}${e.from.slice(0, 4)}</td><td class="nw">${C.fmt.deShort(e.to)}${e.to.slice(0, 4)}</td><td class="r">${s && s.inYear ? s.days : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Einträge.</p>'}</section>`;
     });
@@ -418,7 +418,7 @@
     const p = prof(), pp = pi >= 0 ? p.persons[pi] : { name: '', days: 30, color: PERSON_COLORS[p.persons.length % 8], entries: [] };
     formDialog(pi >= 0 ? 'Person bearbeiten' : 'Neue Person', [
       { key: 'name', label: 'Name', required: true, value: pp.name, max: 30 },
-      { key: 'days', label: 'Urlaubstage im Jahr', type: 'number', value: pp.days },
+      { key: 'days', label: 'Urlaubstage im Jahr', type: 'number', value: pp.days, help: '0 = kein fester Anspruch (z. B. Rentner): dann werden nur die genommenen Tage gezählt.' },
       { key: 'color', label: 'Farbe im Kalender', type: 'color', value: pp.color }
     ], v => { pp.name = v.name; pp.days = +v.days || 0; pp.color = v.color; if (pi < 0) p.persons.push(pp); commit('Gespeichert.'); },
     pi >= 0 ? { label: 'Person löschen', onClick: () => { if (!confirmBox('„' + pp.name + '“ mit allen ' + pp.entries.length + ' Abwesenheiten löschen?')) return false; const bf = JSON.stringify(data); p.persons.splice(pi, 1); commitUndo('„' + pp.name + '“ gelöscht.', bf); } } : null);

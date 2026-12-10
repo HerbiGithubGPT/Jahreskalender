@@ -281,7 +281,7 @@
         Y.stats.forEach(st => {
           if (!st.entries.some(e => e.inYear)) return;
           fill(st.person.color || '#888888'); rect(px, py - 2.5, 5, 5, 'F');
-          const lbl = st.person.name + ' ' + st.urlaub + '/' + st.person.days;   // genommene / Urlaubstage im Jahr
+          const lbl = st.person.name + ' ' + st.urlaub + (st.person.days ? '/' + st.person.days : '');   // genommene / Urlaubstage im Jahr
           font('normal', 6.2); text(lbl, px + 7, py); px += 7 + tw(lbl) + 8;
         });
       }

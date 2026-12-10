@@ -114,7 +114,7 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 16px; flex-wrap: wrap; }
 .card h3 small { color: var(--muted); font-weight: 400; }
 .sp { flex: 1; }
-.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 8px; }
 .kpis div { background: #f4f6f9; border-radius: 8px; padding: 8px; text-align: center; }
 .kpis b { display: block; font-size: 22px; } .kpis span { font-size: 12px; color: var(--muted); }
 .kpis .neg b { color: var(--danger); }
