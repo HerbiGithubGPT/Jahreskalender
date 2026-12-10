@@ -155,8 +155,13 @@
           if (lines.length) {
             const lh = Math.min(rowH / Math.max(lines.length, 1), fsText * 1.18);
             const startY = y0 + rowH / 2 - (lines.length - 1) * lh / 2;
+            // Streifen (Ferien, Urlaub) an diesem Tag: Text möglichst davor enden lassen. Nur wenn er dafür
+            // deutlich kleiner werden müsste, läuft er wie bisher bis zum Rand unter den halbtransparenten Streifen.
+            const cover = (slots ? ferW + absSpace : (d.ferien && prof.show.ferien !== false ? ferW + 0.4 : 0));
+            const shortW = colW - dateW - 1.8 - Math.max(moonRight, cover);
             lines.forEach((ln, i) => {
-              const f = fitText(ln, maxW, fsText, fsText * 0.55, 'normal');
+              let f = cover > moonRight ? fitText(ln, shortW, fsText, fsText * 0.55, 'normal') : null;
+              if (!f || f.size < fsText * 0.85 || f.s !== ln) f = fitText(ln, maxW, fsText, fsText * 0.55, 'normal');
               doc.setTextColor(20, 20, 20);
               text(f.s, tx, startY + i * lh);
             });

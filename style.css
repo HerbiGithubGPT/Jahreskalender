@@ -126,7 +126,9 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .fld span { font-size: 13px; font-weight: 600; }
 .fld small { color: var(--muted); font-size: 12px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
-.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.grid4 input, .grid2 input { min-width: 0; width: 100%; }
+.printOnly { display: none; }
 .chks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 14px; }
 .chks.c3 { grid-template-columns: repeat(3, 1fr); } .chks.c4 { grid-template-columns: repeat(4, 1fr); }
 .chk, .colr { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; cursor: pointer; }
@@ -206,7 +208,8 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
   .kpis { grid-template-columns: repeat(2, 1fr); }
 }
 @media print {
-  .top, .tabs, .kalTools, .listHead input, .listHead button, .subtabs, .toast { display: none !important; }
+  .top, .tabs, .kalTools, .listHead input, .listHead button, .subtabs, .toast, .card h3 .btn, .bkHint { display: none !important; }
+  .printOnly { display: block; margin: 0 0 8px; font-size: 18px; }
   body { background: #fff; } main { padding: 0; max-width: none !important; }
   .card { break-inside: avoid; border-color: #999; }
   .yearWrap { overflow: visible; } .year { min-width: 0; }

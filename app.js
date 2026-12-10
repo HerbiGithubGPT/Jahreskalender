@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.39';
+  const APP_VERSION = '1.0.40';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -79,6 +79,13 @@
   const firstStart = !localStorage.getItem(KEY_DATA);
   let data = normalize(load(KEY_DATA));
   let ferienUser = load(KEY_FERIEN) || {};
+  // Ältere Versionen haben beim Download mehrere Abschnitte (z. B. Berufsschulen, Inseln) zu einem viel zu langen
+  // Zeitraum zusammengefasst. Genau diese falschen Zeiträume einmalig entfernen, dann gelten die korrigierten Daten.
+  (window.FERIEN_ALT_FALSCH || []).forEach(([bl, y, t, a, b]) => {
+    const r = ((ferienUser[bl] || {})[y] || {})[t];
+    if (r && r[0] === a && r[1] === b) { delete ferienUser[bl][y][t]; ferienUser.bereinigt = true; }
+  });
+  if (ferienUser.bereinigt) { delete ferienUser.bereinigt; store(KEY_FERIEN, ferienUser); }
   // Sicherungs-Erinnerung: wann zuletzt exportiert, wie viele Änderungen seitdem
   const KEY_BACKUP = 'jk-backup-v1';
   const backup = load(KEY_BACKUP) || {};
@@ -92,7 +99,11 @@
   const prof = () => data.profiles.find(p => p.id === data.activeProfile);
   function ferienAll() {
     const out = JSON.parse(JSON.stringify(window.FERIEN_DEFAULT || {}));
-    Object.keys(ferienUser).forEach(bl => { out[bl] = Object.assign(out[bl] || {}, ferienUser[bl]); });
+    // je Ferienart überlagern (nicht das ganze Jahr), damit mitgelieferte Termine erhalten bleiben
+    Object.keys(ferienUser).forEach(bl => {
+      out[bl] = out[bl] || {};
+      Object.keys(ferienUser[bl] || {}).forEach(y => { out[bl][y] = Object.assign({}, out[bl][y], ferienUser[bl][y]); });
+    });
     return out;
   }
   let Y = null;
@@ -220,8 +231,13 @@
       body += '</div>';
     }
     // Am PC stehen Jahr/Monat, Arbeitstage und „Heute“ rechts in der Reiterzeile, am Handy über dem Kalender
-    if (wideScreen.matches) { $('#tabTools').innerHTML = head; $('#main').innerHTML = backupHint() + body; }
-    else $('#main').innerHTML = backupHint() + head + body;
+    const hints = backupHint() + ferienHint();
+    if (wideScreen.matches) { $('#tabTools').innerHTML = head; $('#main').innerHTML = hints + body; }
+    else $('#main').innerHTML = hints + head + body;
+    if ($('#fhLoad')) {
+      $('#fhLoad').onclick = () => loadFerien(prof().bundesland, data.year - 1, data.year + 1, true);
+      $('#fhEdit').onclick = () => { ui.tab = 'eingaben'; ui.sub = 'ferien'; saveUI(); render(); window.scrollTo(0, 0); };
+    }
     if ($('#bkNow')) { $('#bkNow').onclick = exportData; $('#bkLater').onclick = () => { backup.snooze = Date.now() + 7 * 864e5; store(KEY_BACKUP, backup); render(); }; }
     $$('.seg button').forEach(b => b.onclick = () => { ui.view = b.dataset.view; saveUI(); render(); });
     if ($('#mPrev')) {
@@ -410,7 +426,7 @@
   function subAbwesenheit() {
     const p = prof();
     // Übersicht (Anspruch, genommen, Rest) und Eingabe in einem: früher eigener Reiter „Urlaub“
-    let h = `<div class="listHead"><span class="small">Bis zu 8 Personen. Gezählt werden nur Arbeitstage, Wochenenden und freie Feiertage nicht. Zahlen für ${data.year}.</span>
+    let h = `<h2 class="printOnly">Urlaubsübersicht ${data.year} – ${esc(p.name)}</h2><div class="listHead"><span class="small">Bis zu 8 Personen. Gezählt werden nur Arbeitstage, Wochenenden und freie Feiertage nicht. Zahlen für ${data.year}.</span>
       <button class="btn" onclick="window.print()">Drucken</button><button class="btn primary" id="btnPers"${p.persons.length >= 8 ? ' disabled' : ''}>+ Person</button></div>`;
     p.persons.forEach((pp, pi) => {
       const st = Y.stats[pi] || { urlaub: 0, rest: pp.days, total: 0, byReason: {}, entries: [] };
@@ -504,26 +520,55 @@
       const r = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!r.ok) throw new Error('Server antwortet mit ' + r.status);
       const list = await r.json();
-      const res = {};
+      // Alle Abschnitte je Jahr und Ferienart sammeln. Die Quelle liefert für manche Länder zusätzlich Abschnitte,
+      // die nur für einen Teil gelten (z. B. Berufsschulen in MV, Inseln in SH) oder einzelne Brückentage.
+      const parts = {};
       list.forEach(h => {
         const nm = ((h.name || []).find(n => n.language === 'DE') || (h.name || [])[0] || {}).text;
-        const t = mapFerien(nm); if (!t) return;
+        const t = mapFerien(nm); if (!t || !h.startDate) return;
         let yr = +h.startDate.slice(0, 4);
         if (t === 'Weihnachtsferien' && h.startDate.slice(5, 7) === '01') yr--;
-        res[yr] = res[yr] || {};
-        const cur = res[yr][t];
-        // mehrere Abschnitte (z. B. bewegliche Ferientage) zu einem Zeitraum zusammenfassen
-        res[yr][t] = cur ? [cur[0] < h.startDate ? cur[0] : h.startDate, cur[1] > h.endDate ? cur[1] : h.endDate] : [h.startDate, h.endDate];
+        // Abschnitte nur für eine Schulart oder einen Teil des Landes werden nachrangig behandelt
+        const part = ((h.groups || []).length ? 2 : 0) + ((h.subdivisions || []).some(x => String(x.code || '').split('-').length > 2) ? 1 : 0);
+        (parts[yr + '|' + t] = parts[yr + '|' + t] || []).push({ from: h.startDate, to: h.endDate || h.startDate, part });
       });
+      const res = {};
+      Object.entries(parts).forEach(([key, arr]) => {
+        const [yr, t] = key.split('|');
+        const best = Math.min(...arr.map(a => a.part));
+        let c = arr.filter(a => a.part === best).sort((a, b) => a.from < b.from ? -1 : 1);
+        // Sich überschneidende Abschnitte sind Varianten desselben Zeitraums: den kürzeren nehmen
+        // (die abweichenden Regelungen dauern in der Regel länger, z. B. Berufsschulen MV, Inseln SH)
+        const v = [];
+        c.forEach(a => {
+          const o = v.find(x => a.from <= x.to && x.from <= a.to);
+          if (!o) v.push(Object.assign({}, a));
+          else if (C.diffDays(a.from, a.to) < C.diffDays(o.from, o.to)) Object.assign(o, a);
+        });
+        // Direkt aneinander grenzende Abschnitte (höchstens ein Wochenende dazwischen) verbinden
+        const blocks = [];
+        v.sort((a, b) => a.from < b.from ? -1 : 1).forEach(a => {
+          const l = blocks[blocks.length - 1];
+          if (l && C.diffDays(l.to, a.from) <= 3) { if (a.to > l.to) l.to = a.to; } else blocks.push({ from: a.from, to: a.to });
+        });
+        // Einzelne Brückentage abseits der Ferien nicht mitzählen: der längste Block ist der Ferienzeitraum
+        blocks.sort((a, b) => C.diffDays(b.from, b.to) - C.diffDays(a.from, a.to) || (a.from < b.from ? 1 : -1));
+        res[yr] = res[yr] || {};
+        res[yr][t] = [blocks[0].from, blocks[0].to];
+      });
+      // Mitgelieferte (geprüfte) Termine haben Vorrang, geladen wird nur, was dort fehlt
+      const def = (window.FERIEN_DEFAULT || {})[bl] || {};
+      Object.keys(res).forEach(y => { Object.keys(res[y]).forEach(t => { if ((def[y] || {})[t]) delete res[y][t]; }); if (!Object.keys(res[y]).length) delete res[y]; });
+      if (!list.length) throw new Error('keine Ferien gefunden');
       const n = Object.keys(res).length;
-      if (!n) throw new Error('keine Ferien gefunden');
       ferienUser[bl] = ferienUser[bl] || {};
       Object.keys(res).forEach(y => { ferienUser[bl][y] = Object.assign({}, ferienUser[bl][y], res[y]); });
-      store(KEY_FERIEN, ferienUser); rebuild(); render();
-      if (verbose) toast('Schulferien für ' + Object.keys(res).sort().join(', ') + ' geladen.');
+      store(KEY_FERIEN, ferienUser); delete ferienFehler[bl]; rebuild(); render();
+      if (verbose) toast(n ? 'Schulferien für ' + Object.keys(res).sort().join(', ') + ' ergänzt.' : 'Die Schulferien sind aktuell – es gab nichts Neues.');
       return true;
     } catch (e) {
       if (verbose) toast('Laden nicht möglich (' + e.message + '). Bitte Internetverbindung prüfen oder die Ferien von Hand eintragen.', true);
+      ferienFehler[bl] = true; if (!verbose && ui.tab === 'kalender') render();
       return false;
     }
   }
@@ -532,10 +577,15 @@
   // Bundesland wechseln (Einstellungen und Schulferien): Schulferien und gesetzliche Feiertage gemeinsam umstellen
   function changeBundesland(bl) {
     const p = prof(), name = C.BUNDESLAENDER[bl] || bl;
-    const nv = C.holidaysForState(bl, p.holidays);
+    if (bl === p.bundesland) return;
+    // Eigene Auswahl des bisherigen Bundeslands merken; beim Zurückwechseln wird sie wiederhergestellt
+    p.holidaysByBl = p.holidaysByBl || {};
+    p.holidaysByBl[p.bundesland] = Object.assign({}, p.holidays);
+    const saved = p.holidaysByBl[bl];
+    const nv = saved ? Object.assign({}, saved) : C.holidaysForState(bl, p.holidays);
     const diff = C.HOLIDAY_KEYS.filter(k => !!nv[k] !== !!p.holidays[k]);
     p.bundesland = bl; p.holidays = nv;
-    commit(name + ': Schulferien und Feiertage übernommen' + (diff.length ? ' (' + diff.map(k => (nv[k] ? '+ ' : '– ') + k).join(', ') + ')' : '') + '.');
+    commit(name + ': Schulferien und ' + (saved ? 'deine frühere Feiertagsauswahl' : 'Feiertage') + ' übernommen' + (diff.length ? ' (' + diff.map(k => (nv[k] ? '+ ' : '– ') + k).join(', ') + ')' : '') + '.');
     autoFerien();
   }
   function renderEinstellungen() {
@@ -558,13 +608,14 @@
       <section class="card"><h3>Feiertage, die arbeitsfrei sind</h3><p class="small">Angehakt = freier Tag (Feld wird eingefärbt, zählt nicht als Arbeitstag). Nicht angehakt = Gedenktag bzw. Arbeitstag. Reihenfolge und Daten für ${data.year}.</p><div class="chks holCols">${hol}</div>
         <div class="btnrow" style="margin-top:12px;align-items:center"><label class="inl" style="margin-right:0">Bundesland
           <select id="blSel2">${Object.entries(C.BUNDESLAENDER).map(([k, v]) => `<option value="${k}"${k === p.bundesland ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
-        <p class="small">Beim Wechsel des Bundeslands werden die <b>Schulferien</b> und die <b>gesetzlichen Feiertage</b> automatisch angepasst. Heiligabend, Silvester und Rosenmontag bleiben, wie du sie eingestellt hast.</p></section>
+        <p class="small">Beim Wechsel des Bundeslands werden die <b>Schulferien</b> und die <b>gesetzlichen Feiertage</b> automatisch angepasst. Heiligabend, Silvester und Rosenmontag bleiben, wie du sie eingestellt hast. Wechselst du zurück, gilt wieder deine frühere Auswahl für dieses Bundesland.</p></section>
       <section class="card"><h3>Arbeitstage</h3><div class="chks c4">${wd}</div></section>
       <section class="card"><h3>Farben</h3><div class="chks c4">${col}</div></section>
       <section class="card"><h3>Abwesenheitsgründe</h3><p class="small">Der erste Grund wird vom Urlaubsanspruch abgezogen. Umbenennen ändert auch die vorhandenen Einträge.</p>
         <div class="grid4">${p.reasons.map((r, i) => `<input data-reason="${i}" value="${esc(r)}">`).join('')}</div></section>
       <section class="card"><h3>Daten sichern und übertragen</h3>
         <p class="note sm"><b>💾 Deine Einträge liegen nur in diesem Browser auf diesem Gerät.</b> Auf anderen Geräten (Handy, anderer PC, Android-App) ist der Kalender leer, bis du dort deine Daten importierst. Mit „Daten exportieren“ erhältst du eine Datei, die du auf dem anderen Gerät mit „Daten importieren“ einliest. Sie ist zugleich deine Sicherung – exportiere am besten nach größeren Änderungen.</p>
+        <p class="small" id="bkInfo">${backupText()}</p>
         <div class="btnrow"><button class="btn primary" id="dExp">Daten exportieren</button><button class="btn" id="dImp">Daten importieren</button><input type="file" id="dFile" accept=".json,application/json" hidden>
         <button class="btn danger" id="dReset">Alles löschen</button></div></section>
       <p class="small muted">Jahreskalender Web ${APP_VERSION} · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>`;
@@ -587,7 +638,26 @@
     $('#dExp').onclick = exportData;
     $('#dImp').onclick = () => $('#dFile').click();
     $('#dFile').onchange = e => { importData(e.target.files[0]); e.target.value = ''; };
-    $('#dReset').onclick = () => { if (!confirmBox('Wirklich ALLE Profile und Einträge in diesem Browser löschen? Vorher am besten exportieren.')) return; data = normalize(null); ferienUser = {}; store(KEY_FERIEN, ferienUser); commit('Alles gelöscht.'); };
+    $('#dReset').onclick = () => safetyDialog('Alles löschen?', '<b>Alle Profile und Einträge in diesem Browser werden gelöscht.</b> Das lässt sich nicht rückgängig machen.', 'Löschen',
+      () => { data = normalize(null); ferienUser = {}; store(KEY_FERIEN, ferienUser); commit('Alles gelöscht.'); });
+  }
+  function backupText() {
+    if (!backup.last) return 'Letzte Sicherung: in diesem Browser noch keine.';
+    const d = new Date(backup.last), days = Math.floor((Date.now() - backup.last) / 864e5);
+    return 'Letzte Sicherung: ' + d.toLocaleDateString('de-DE') + ', ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr'
+      + (days > 0 ? ' (vor ' + days + (days === 1 ? ' Tag)' : ' Tagen)') : ' (heute)') + (backup.changes ? ' · seitdem ' + backup.changes + (backup.changes === 1 ? ' Änderung' : ' Änderungen') : ' · seitdem nichts geändert');
+  }
+  // Vor Import und „Alles löschen“: Sicherung anbieten (eigener Dialog statt Browser-Abfrage)
+  function safetyDialog(title, msg, actLabel, act) {
+    const dlg = $('#dlg');
+    returnToDay = null;
+    $('#dlgTitle').textContent = title;
+    $('#dlgBody').innerHTML = `<p>${msg}</p><p class="small">${esc(backupText())}</p>`;
+    $('#dlgFoot').innerHTML = `<button class="btn" id="dlgCancel">Abbrechen</button><span class="sp"></span><button class="btn danger" id="sfNo">${esc(actLabel)} ohne Sicherung</button><button class="btn primary" id="dlgOk">Erst sichern, dann ${esc(actLabel.toLowerCase())}</button>`;
+    $('#dlgCancel').onclick = () => dlg.close();
+    $('#sfNo').onclick = () => { dlg.close(); act(); };
+    $('#dlgOk').onclick = () => { exportData(); dlg.close(); setTimeout(act, 400); };
+    dlg.showModal();
   }
   function download(name, blob) {
     // In der Android-App: Datei über die App-Schnittstelle in Download/Jahreskalender speichern
@@ -606,6 +676,19 @@
     download('Jahreskalender_Sicherung_' + stamp + '.json', new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
     backup.last = Date.now(); backup.changes = 0; backup.snooze = 0; store(KEY_BACKUP, backup);
     if (ui.tab === 'kalender') render();
+    if ($('#bkInfo')) $('#bkInfo').textContent = backupText();
+  }
+  // Hinweis, wenn für das angezeigte Jahr keine Schulferien vorhanden sind
+  const ferienFehler = {};
+  function ferienHint() {
+    const p = prof();
+    if (p.show.ferien === false) return '';
+    const f = (ferienAll()[p.bundesland] || {})[data.year];
+    if (f && Object.values(f).some(Boolean)) return '';
+    const bl = C.BUNDESLAENDER[p.bundesland] || p.bundesland;
+    return `<div class="note bkHint"><b>🎒 Für ${data.year} sind noch keine Schulferien für ${esc(bl)} vorhanden.</b>
+      ${ferienFehler[p.bundesland] ? 'Das automatische Laden aus dem Internet hat nicht geklappt – vielleicht besteht gerade keine Verbindung.' : 'Sie werden aus dem Internet geladen, sobald eine Verbindung besteht. Für weit entfernte Jahre sind sie oft noch nicht veröffentlicht.'}
+      <div class="bkBtns"><button class="btn primary sm" id="fhLoad">Jetzt laden</button><button class="btn sm" id="fhEdit">Von Hand eintragen</button></div></div>`;
   }
   function backupHint() {
     const DAY = 864e5, now = Date.now(), p = prof();
@@ -623,10 +706,12 @@
       try {
         const d = JSON.parse(r.result);
         if (!d || !Array.isArray(d.profiles)) throw new Error('keine Kalenderdaten');
-        if (!confirmBox('Daten aus „' + file.name + '“ laden? Die aktuellen Daten in diesem Browser werden ersetzt (' + d.profiles.length + ' Profil(e)).')) return;
-        if (d.ferienUser) { ferienUser = d.ferienUser; store(KEY_FERIEN, ferienUser); }
-        delete d.ferienUser; delete d.exportiert;
-        data = normalize(d); commit('Daten importiert.');
+        const n = d.profiles.length;
+        safetyDialog('Daten importieren?', 'Die Datei „' + esc(file.name) + '“ enthält ' + n + (n === 1 ? ' Profil' : ' Profile') + (d.exportiert ? ' (gesichert am ' + esc(new Date(d.exportiert).toLocaleDateString('de-DE')) + ')' : '') + '. <b>Die aktuellen Daten in diesem Browser werden dadurch ersetzt.</b>', 'Importieren', () => {
+          if (d.ferienUser) { ferienUser = d.ferienUser; store(KEY_FERIEN, ferienUser); }
+          delete d.ferienUser; delete d.exportiert;
+          data = normalize(d); commit('Daten importiert.');
+        });
       } catch (e) { toast('Import nicht möglich: ' + e.message, true); }
     };
     r.readAsText(file, 'utf-8');
