@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.38';
+  const APP_VERSION = '1.0.39';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -124,6 +124,16 @@
     if (returnToDay && Y.days[returnToDay]) { const s = returnToDay; returnToDay = null; dayDialog(s); } else returnToDay = null;
   }
   $('#dlg').addEventListener('cancel', () => { returnToDay = null; });   // Esc: nicht zurückspringen
+  // Enter in einem Eingabefeld: immer „Speichern“ (bzw. „Los geht’s“, „PDF erstellen“) auslösen.
+  // Ohne das würde der Browser den ersten Knopf im Dialog drücken – das war „Löschen“ oder „Abbrechen“.
+  $('#dlg').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || e.target.tagName !== 'INPUT' || /^(button|submit|checkbox|radio|color|file)$/.test(e.target.type)) return;
+    e.preventDefault();
+    const ok = $('#dlgOk') || $('#wOk');
+    if (ok && $('#dlg').contains(ok)) ok.click();
+  });
+  // Alle Knöpfe im Dialog sind normale Knöpfe, keine Absende-Knöpfe
+  new MutationObserver(() => $$('#dlg button:not([type])').forEach(b => b.type = 'button')).observe($('#dlg'), { childList: true, subtree: true });
   function formDialog(title, fields, onSave, extraBtn) {
     const dlg = $('#dlg');
     $('#dlgTitle').textContent = title;
@@ -265,7 +275,7 @@
   function goToday() {
     const t = new Date(), yNow = t.getFullYear();
     ui.month = t.getMonth() + 1; ui.tab = 'kalender'; saveUI(); jumpToday = true;
-    if (data.year !== yNow) { data.year = yNow; commit(); autoFerien(); } else render();
+    if (data.year !== yNow) { data.year = yNow; viewChange(); } else render();
   }
   function todayISO() { const t = new Date(); return C.iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
   function kalFooter() {
@@ -322,7 +332,7 @@
     const subs = { geburtstage: 'Geburtstage', termine: 'Termine', abwesenheit: 'Abwesenheit', ferien: 'Schulferien' };
     let h = `<div class="subtabs">${Object.entries(subs).map(([k, v]) => `<button data-sub="${k}" class="${ui.sub === k ? 'on' : ''}">${v}</button>`).join('')}</div><div id="subMain"></div>`;
     $('#main').innerHTML = h;
-    $$('.subtabs button').forEach(b => b.onclick = () => { ui.sub = b.dataset.sub; saveUI(); renderEingaben(); });
+    $$('.subtabs button').forEach(b => b.onclick = () => { if (ui.sub !== b.dataset.sub) ui.q2 = ''; ui.sub = b.dataset.sub; saveUI(); renderEingaben(); });
     ({ geburtstage: subGeburtstage, termine: subTermine, abwesenheit: subAbwesenheit, ferien: subFerien })[ui.sub]();
   }
   function listTools(label, addFn) {
@@ -335,6 +345,8 @@
     $('#sort').onchange = e => { ui.sort = e.target.value; saveUI(); rerender(); };
     $('#btnAdd').onclick = addFn;
   }
+  // „12 Einträge.“ bzw. bei aktiver Suche „3 von 12 Einträgen.“
+  const countText = (n, all) => ui.q2 ? n + ' von ' + all + (all === 1 ? ' Eintrag.' : ' Einträgen.') : all + (all === 1 ? ' Eintrag.' : ' Einträge.');
   const matches = (o, keys) => !ui.q2 || keys.some(k => String(o[k] || '').toLowerCase().includes(ui.q2.toLowerCase()));
 
   function subGeburtstage(onlyRes) {
@@ -344,10 +356,11 @@
     const res = `<table class="tbl click"><thead><tr><th>Name</th><th>Datum</th><th>im Kalender</th><th class="r">${data.year}</th></tr></thead><tbody>
       ${L.map(({ b, i }) => `<tr data-i="${i}"><td>${esc(b.name)}</td><td class="nw">${dateDE(b.date)}</td><td>${esc(b.short || '')}</td><td class="r">${data.year - C.yearOf(b.date)}</td></tr>`).join('')}</tbody></table>`;
     if (!(onlyRes && $('#subRes'))) {
-      $('#subMain').innerHTML = listTools('Geburtstag') + `<p class="small">${p.birthdays.length} Einträge. Für Jahres- und Todestage das Ursprungsjahr eintragen, dann wird die Zahl der Jahre berechnet.</p><div id="subRes"></div>`;
+      $('#subMain').innerHTML = listTools('Geburtstag') + `<p class="small"><span id="cnt"></span> Für Jahres- und Todestage das Ursprungsjahr eintragen, dann wird die Zahl der Jahre berechnet.</p><div id="subRes"></div>`;
       bindListTools(subGeburtstage, () => editGeburtstag(-1));
     }
     $('#subRes').innerHTML = res;
+    $('#cnt').textContent = countText(L.length, p.birthdays.length);
     $$('tr[data-i]').forEach(tr => tr.onclick = () => editGeburtstag(+tr.dataset.i));
   }
   function editGeburtstag(i, preset) {
@@ -367,10 +380,11 @@
     const res = `<table class="tbl click"><thead><tr><th>Bezeichnung</th><th>von</th><th>bis</th><th>Wdh.</th><th>Art</th></tr></thead><tbody>
       ${L.map(({ t, i }) => `<tr data-i="${i}"><td>${esc(t.name)}${t.short && t.short !== t.name ? `<br><small>${esc(t.short)}</small>` : ''}</td><td class="nw">${dateDE(t.from)}</td><td class="nw">${t.to !== t.from ? dateDE(t.to) : ''}</td><td>${esc(t.repeat)}</td><td>${esc(t.art)}</td></tr>`).join('')}</tbody></table>`;
     if (!(onlyRes && $('#subRes'))) {
-      $('#subMain').innerHTML = listTools('Termin') + `<p class="small">${p.termine.length} Einträge.</p><div id="subRes"></div>`;
+      $('#subMain').innerHTML = listTools('Termin') + `<p class="small"><span id="cnt"></span></p><div id="subRes"></div>`;
       bindListTools(subTermine, () => editTermin(-1));
     }
     $('#subRes').innerHTML = res;
+    $('#cnt').textContent = countText(L.length, p.termine.length);
     $$('tr[data-i]').forEach(tr => tr.onclick = () => editTermin(+tr.dataset.i));
   }
   function editTermin(i, preset) {
@@ -742,6 +756,8 @@
     dlg.showModal();
   }
 
+  // Nur Ansicht gewechselt (Jahr, Profil): speichern, aber nicht als Änderung für die Sicherungs-Erinnerung zählen
+  function viewChange() { save(); rebuild(); render(); autoFerien(); }
   function commit(msg) { backup.changes = (backup.changes || 0) + 1; store(KEY_BACKUP, backup); save(); rebuild(); render(); if (msg) toast(msg); }
   // breite Tabellen am Handy seitlich scrollbar machen statt abzuschneiden (auch bei Teil-Neuaufbau)
   function wrapTables() {
@@ -774,10 +790,10 @@
   if (window.AndroidApp && window.AndroidApp.print) window.print = () => window.AndroidApp.print(document.title);
 
   function init() {
-    $$('.tabs > button').forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; saveUI(); render(); window.scrollTo(0, 0); });
-    $('#yPrev').onclick = () => { data.year--; commit(); autoFerien(); };
-    $('#yNext').onclick = () => { data.year++; commit(); autoFerien(); };
-    $('#profileSel').onchange = e => { data.activeProfile = e.target.value; commit(); autoFerien(); };
+    $$('.tabs > button').forEach(b => b.onclick = () => { if (ui.tab !== b.dataset.tab) ui.q2 = ''; ui.tab = b.dataset.tab; saveUI(); render(); window.scrollTo(0, 0); });
+    $('#yPrev').onclick = () => { data.year--; viewChange(); };
+    $('#yNext').onclick = () => { data.year++; viewChange(); };
+    $('#profileSel').onchange = e => { data.activeProfile = e.target.value; viewChange(); };
     $('#btnPdf').onclick = openPdfDialog;
     $('#btnToday').onclick = goToday;
     $('#btnHelp').onclick = () => { ui.tab = 'hilfe'; saveUI(); render(); window.scrollTo(0, 0); };
