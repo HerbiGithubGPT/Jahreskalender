@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.32';
+  const APP_VERSION = '1.0.37';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -36,6 +36,27 @@
   }
   function normalize(d) {
     if (!d || !Array.isArray(d.profiles) || !d.profiles.length) d = { year: new Date().getFullYear(), profiles: [newProfile()] };
+    // Unvollständige oder beschädigte Einträge (z. B. aus einer fremden oder bearbeiteten Datei) aussortieren,
+    // damit die App nicht beim Anzeigen hängen bleibt
+    const isD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T12:00:00'));
+    const str = s => (s == null ? '' : String(s));
+    d.profiles = d.profiles.filter(p => p && typeof p === 'object');
+    if (!d.profiles.length) d.profiles = [newProfile()];
+    d.profiles.forEach((p, i) => {
+      p.id = p.id || 'p' + Date.now().toString(36) + i;
+      p.name = str(p.name).trim() || 'Profil ' + (i + 1);
+      p.birthdays = (Array.isArray(p.birthdays) ? p.birthdays : []).filter(b => b && isD(b.date))
+        .map(b => Object.assign(b, { name: str(b.name) || '?', short: str(b.short) }));
+      p.termine = (Array.isArray(p.termine) ? p.termine : []).filter(t => t && isD(t.from))
+        .map(t => Object.assign(t, { name: str(t.name) || '?', short: str(t.short), to: isD(t.to) && t.to >= t.from ? t.to : t.from,
+          repeat: t.repeat === 'jährlich' ? 'jährlich' : 'nie', art: ['Nur Termin', 'freier Tag', 'Arbeitstag'].includes(t.art) ? t.art : 'Nur Termin' }));
+      p.persons = (Array.isArray(p.persons) ? p.persons : []).filter(pp => pp && typeof pp === 'object').slice(0, 8);
+      p.persons.forEach(pp => {
+        pp.name = str(pp.name) || '?';
+        pp.entries = (Array.isArray(pp.entries) ? pp.entries : []).filter(e => e && isD(e.from))
+          .map(e => Object.assign(e, { to: isD(e.to) && e.to >= e.from ? e.to : e.from, reason: str(e.reason) || 'Urlaub', comment: str(e.comment) }));
+      });
+    });
     d.profiles.forEach(p => {
       const base = newProfile(p.name);
       if (!p.holidays || !Object.keys(p.holidays).length) p.holidays = defaultHolidays(p.bundesland || 'NW');
@@ -51,14 +72,19 @@
       p.persons.forEach((pp, i) => { pp.color = pp.color || PERSON_COLORS[i % 8]; pp.entries = pp.entries || []; pp.days = +pp.days || 0; });
     });
     if (!d.profiles.some(p => p.id === d.activeProfile)) d.activeProfile = d.profiles[0].id;
-    d.year = +d.year || new Date().getFullYear();
+    d.year = Math.round(+d.year); if (!(d.year >= 1900 && d.year <= 2199)) d.year = new Date().getFullYear();
     d.app = 'jahreskalender'; d.version = 1;
     return d;
   }
   const firstStart = !localStorage.getItem(KEY_DATA);
   let data = normalize(load(KEY_DATA));
   let ferienUser = load(KEY_FERIEN) || {};
+  // Sicherungs-Erinnerung: wann zuletzt exportiert, wie viele Änderungen seitdem
+  const KEY_BACKUP = 'jk-backup-v1';
+  const backup = load(KEY_BACKUP) || {};
   const ui = Object.assign({ tab: 'kalender', sub: 'geburtstage', view: window.innerWidth < 800 ? 'monat' : 'jahr', month: new Date().getMonth() + 1, pdfSize: 'a4', pdfLayout: 'half' }, load(KEY_UI) || {});
+  if (ui.tab === 'liste') ui.tab = 'kalender';   // Reiter „Liste“ gibt es nicht mehr
+  if (ui.tab === 'abwesenheit') { ui.tab = 'eingaben'; ui.sub = 'abwesenheit'; }   // Reiter „Urlaub“ steckt jetzt in Eingaben
   function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('Speichern im Browser nicht möglich: ' + e.message, true); } }
   const save = () => store(KEY_DATA, data);
@@ -80,6 +106,15 @@
   const lineText = it => (it.type === 'feiertag' && it.free ? '*' : '') + it.text;
   const dateDE = s => C.fmt.de(s);
   function confirmBox(msg) { return window.confirm(msg); }
+  // Löschen mit „Rückgängig“: vorher Stand merken, danach 8 Sekunden lang wiederherstellbar
+  function commitUndo(msg, before) {
+    commit();
+    const t = $('#toast');
+    t.innerHTML = `<span>${esc(msg)}</span> <button class="undo" type="button">Rückgängig</button>`;
+    t.className = 'toast show';
+    $('.undo', t).onclick = () => { data = normalize(JSON.parse(before)); clearTimeout(toast.t); t.className = 'toast'; commit('Wiederhergestellt.'); };
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'toast', 8000);
+  }
 
   // Dialog mit Formular. fields: [{key,label,type,options,required,value,help}]
   // Wurde der Eintrag aus dem Tagesfenster geöffnet, danach wieder den Tag anzeigen
@@ -122,7 +157,7 @@
   function renderHeader() {
     $('#year').textContent = data.year;
     $('#profileSel').innerHTML = data.profiles.map(p => `<option value="${p.id}"${p.id === data.activeProfile ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
-    $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+    $$('.tabs > button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
     $('#btnHelp').classList.toggle('on', ui.tab === 'hilfe');
   }
 
@@ -136,10 +171,10 @@
   }
   function renderKalender() {
     const p = prof(), y = data.year;
+    const absMany = Y.stats.filter(st => st.entries.some(e => e.inYear)).length > 4;   // viele Personen: schmalere Balken
     const head = `<div class="kalTools">
       <div class="seg"><button data-view="jahr" class="${ui.view === 'jahr' ? 'on' : ''}">Jahr</button><button data-view="monat" class="${ui.view === 'monat' ? 'on' : ''}">Monat</button></div>
-      <span class="info">${Y.workdays} Arbeitstage · ${Y.freedays} freie Tage</span>
-      <button class="btn" id="btnToday" title="Zum heutigen Tag springen">📍 Heute</button></div>`;
+      <span class="info">${Y.workdays} Arbeitstage · ${Y.freedays} freie Tage</span></div>`;
     let body = '';
     if (ui.view === 'jahr') {
       body = `<h2 class="kalTitle">${esc((p.title || 'Jahreskalender') + ' ' + y)}</h2><div class="yearWrap"><div class="year">`;
@@ -155,7 +190,7 @@
             <div class="dn ${dayClass(d)}"><b>${String(dd).padStart(2, '0')} ${C.WD[C.dow(s)]}</b>${d.kw ? `<i>${d.kw}.KW</i>` : ''}</div>
             <div class="tx${d.moon ? ' hm' : ''}">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
             ${d.moon ? `<span class="moon">${d.moon.full ? '○' : '●'}</span>` : ''}
-            ${d.ferien ? '<i class="fs"></i>' : ''}<div class="abs">${absSlots(d)}</div></div>`;
+            ${d.ferien ? '<i class="fs"></i>' : ''}<div class="abs${absMany ? ' many' : ''}">${absSlots(d)}</div></div>`;
         }
         body += '</div>';
       }
@@ -174,9 +209,11 @@
       }
       body += '</div>';
     }
-    $('#main').innerHTML = head + body;
+    // Am PC stehen Jahr/Monat, Arbeitstage und „Heute“ rechts in der Reiterzeile, am Handy über dem Kalender
+    if (wideScreen.matches) { $('#tabTools').innerHTML = head; $('#main').innerHTML = backupHint() + body; }
+    else $('#main').innerHTML = backupHint() + head + body;
+    if ($('#bkNow')) { $('#bkNow').onclick = exportData; $('#bkLater').onclick = () => { backup.snooze = Date.now() + 7 * 864e5; store(KEY_BACKUP, backup); render(); }; }
     $$('.seg button').forEach(b => b.onclick = () => { ui.view = b.dataset.view; saveUI(); render(); });
-    $('#btnToday').onclick = goToday;
     if ($('#mPrev')) {
       $('#mPrev').onclick = () => { if (ui.month === 1) { ui.month = 12; data.year--; save(); rebuild(); } else ui.month--; saveUI(); render(); };
       $('#mNext').onclick = () => { if (ui.month === 12) { ui.month = 1; data.year++; save(); rebuild(); } else ui.month++; saveUI(); render(); };
@@ -208,6 +245,8 @@
       while (over() && fs > 6) { fs -= 0.5; tx.style.fontSize = fs + 'px'; }
     });
   }
+  const wideScreen = window.matchMedia('(min-width: 701px)');
+  wideScreen.addEventListener('change', () => { if (ui.tab === 'kalender') render(); });
   window.addEventListener('resize', () => { if (ui.tab === 'kalender' && ui.view === 'jahr') fitCells(); });
   // feste Spur je Person, damit die Balken über mehrere Tage durchgehend sind
   function absSlots(d) {
@@ -225,7 +264,7 @@
   let jumpToday = false;
   function goToday() {
     const t = new Date(), yNow = t.getFullYear();
-    ui.month = t.getMonth() + 1; saveUI(); jumpToday = true;
+    ui.month = t.getMonth() + 1; ui.tab = 'kalender'; saveUI(); jumpToday = true;
     if (data.year !== yNow) { data.year = yNow; commit(); autoFerien(); } else render();
   }
   function todayISO() { const t = new Date(); return C.iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
@@ -277,47 +316,7 @@
     dlg.showModal();
   }
 
-  // ---------------------------------------------------------------- Jahresliste
-  function renderListe(onlyRes) {
-    const q = (ui.q || '').toLowerCase();
-    const rows = [];
-    Object.values(Y.days).forEach(d => d.items.forEach(it => {
-      if (it.cont || it.type === 'mond') return;
-      let txt = lineText(it);
-      if (it.type === 'geburtstag') txt = it.name + (it.age > 0 ? ' / ' + it.age + ' Jahre (*' + C.fmt.deLong(it.born) + ')' : '');
-      if (it.type === 'termin') txt = it.name + (it.from !== it.to && !/Ende$/.test(it.text) ? ' (' + dateDE(it.from) + ' – ' + dateDE(it.to) + ')' : '');
-      if (it.type === 'jahreszeit' && it.time) txt += ' (' + it.time + ' Uhr)';
-      if (!q || txt.toLowerCase().includes(q)) rows.push({ d: d.date, t: txt, type: it.type });
-    }));
-    const res = `<table class="tbl"><thead><tr><th>Datum</th><th>Ereignis</th></tr></thead><tbody>
-      ${rows.map(r => `<tr class="${r.type}"><td class="nw">${C.WD[C.dow(r.d)]} ${dateDE(r.d)}</td><td>${esc(r.t)}</td></tr>`).join('')}
-      </tbody></table>${rows.length ? '' : '<p class="muted">Keine Einträge.</p>'}`;
-    // Bei der Suche nur die Trefferliste erneuern, das Suchfeld bleibt stehen
-    if (onlyRes && $('#lRes')) { $('#lRes').innerHTML = res; return; }
-    $('#main').innerHTML = `<div class="listHead"><h2>Jahrestage, Geburtstage und Termine ${data.year}</h2>
-      <input type="search" id="q" placeholder="Suchen …" value="${esc(ui.q || '')}"><button class="btn" onclick="window.print()">Drucken</button></div>
-      <div id="lRes">${res}</div>`;
-    const qi = $('#q'); qi.oninput = () => { ui.q = qi.value; renderListe(true); };
-  }
-
   // ---------------------------------------------------------------- Abwesenheitsliste
-  function renderAbwesenheit() {
-    const p = prof(), y = data.year;
-    let h = `<div class="listHead"><h2>Abwesenheit ${esc(p.name)} ${y}</h2><button class="btn" onclick="window.print()">Drucken</button></div>
-      <p class="info">Arbeitstage: ${Y.workdays} / Arbeitsfreie Tage: ${Y.freedays}. Gezählt werden nur Arbeitstage (Wochenenden und freie Feiertage zählen nicht).</p>`;
-    if (!Y.stats.length) h += '<p class="muted">Noch keine Personen angelegt. Unter „Eingaben → Abwesenheit“ kannst du Personen und Abwesenheiten eintragen.</p>';
-    Y.stats.forEach(st => {
-      const ent = st.entries.filter(e => e.inYear).sort((a, b) => a.from < b.from ? -1 : 1);
-      h += `<section class="card"><h3><i class="dot" style="background:${esc(st.person.color)}"></i>${esc(st.person.name)}</h3>
-        <div class="kpis"><div><b>${st.person.days}</b><span>Urlaubsanspruch</span></div><div><b>${st.urlaub}</b><span>${esc(p.reasons[0])} genommen</span></div>
-        <div class="${st.rest < 0 ? 'neg' : ''}"><b>${st.rest}</b><span>Resturlaub</span></div><div><b>${st.total}</b><span>Abwesend gesamt</span></div></div>
-        <p class="small">${p.reasons.map(r => esc(r) + ': ' + (st.byReason[r] || 0)).join(' · ')}</p>
-        ${ent.length ? `<table class="tbl"><thead><tr><th>Grund</th><th>von</th><th>bis</th><th class="r">Tage</th></tr></thead><tbody>${ent.map(e => `<tr><td>${esc(e.reason)}${e.comment ? `<br><small>${esc(e.comment)}</small>` : ''}</td><td class="nw">${C.fmt.deShort(e.from)}${e.from.slice(0, 4)}</td><td class="nw">${C.fmt.deShort(e.to)}${e.to.slice(0, 4)}</td><td class="r">${e.days}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">Keine Abwesenheiten in ${y}.</p>`}
-      </section>`;
-    });
-    $('#main').innerHTML = h;
-  }
-
   // ---------------------------------------------------------------- Eingaben
   function renderEingaben() {
     const subs = { geburtstage: 'Geburtstage', termine: 'Termine', abwesenheit: 'Abwesenheit', ferien: 'Schulferien' };
@@ -358,7 +357,7 @@
       { key: 'date', label: 'Datum (mit Jahr)', type: 'date', required: true, value: b.date },
       { key: 'short', label: 'Kurzname für den Kalender', value: b.short, help: 'Leer = wie der Name' }
     ], v => { const o = { name: v.name, date: v.date, short: v.short }; if (i >= 0) p.birthdays[i] = o; else p.birthdays.push(o); commit('Gespeichert.'); },
-    i >= 0 ? { label: 'Löschen', onClick: () => { if (!confirmBox('„' + b.name + '“ löschen?')) return false; p.birthdays.splice(i, 1); commit('Gelöscht.'); } } : null);
+    i >= 0 ? { label: 'Löschen', onClick: () => { const bf = JSON.stringify(data); p.birthdays.splice(i, 1); commitUndo('„' + b.name + '“ gelöscht.', bf); } } : null);
   }
 
   function subTermine(onlyRes) {
@@ -391,17 +390,23 @@
         return 'Ein jährlicher Termin muss vor dem gleichen Tag im Folgejahr enden, sonst überschneiden sich die Wiederholungen.';
       const o = { name: v.name, from: v.from, to, short: v.short, repeat: v.repeat, art: v.art };
       if (i >= 0) p.termine[i] = o; else p.termine.push(o); commit('Gespeichert.');
-    }, i >= 0 ? { label: 'Löschen', onClick: () => { if (!confirmBox('„' + t.name + '“ löschen?')) return false; p.termine.splice(i, 1); commit('Gelöscht.'); } } : null);
+    }, i >= 0 ? { label: 'Löschen', onClick: () => { const bf = JSON.stringify(data); p.termine.splice(i, 1); commitUndo('„' + t.name + '“ gelöscht.', bf); } } : null);
   }
 
   function subAbwesenheit() {
     const p = prof();
-    let h = `<div class="listHead"><span class="small">Bis zu 8 Personen. Urlaubstage werden nur an Arbeitstagen gezählt.</span><button class="btn primary" id="btnPers"${p.persons.length >= 8 ? ' disabled' : ''}>+ Person</button></div>`;
+    // Übersicht (Anspruch, genommen, Rest) und Eingabe in einem: früher eigener Reiter „Urlaub“
+    let h = `<div class="listHead"><span class="small">Bis zu 8 Personen. Gezählt werden nur Arbeitstage, Wochenenden und freie Feiertage nicht. Zahlen für ${data.year}.</span>
+      <button class="btn" onclick="window.print()">Drucken</button><button class="btn primary" id="btnPers"${p.persons.length >= 8 ? ' disabled' : ''}>+ Person</button></div>`;
     p.persons.forEach((pp, pi) => {
-      const ent = pp.entries.map((e, i) => ({ e, i })).sort((a, b) => a.e.from < b.e.from ? 1 : -1);
-      h += `<section class="card"><h3><i class="dot" style="background:${esc(pp.color)}"></i>${esc(pp.name)} <small>· ${pp.days} Urlaubstage im Jahr</small>
+      const st = Y.stats[pi] || { urlaub: 0, rest: pp.days, total: 0, byReason: {}, entries: [] };
+      const ent = pp.entries.map((e, i) => ({ e, i, s: st.entries[i] })).sort((a, b) => a.e.from < b.e.from ? 1 : -1);
+      h += `<section class="card"><h3><i class="dot" style="background:${esc(pp.color)}"></i>${esc(pp.name)}
         <span class="sp"></span><button class="btn sm" data-ep="${pi}">Person bearbeiten</button><button class="btn sm primary" data-na="${pi}">+ Abwesenheit</button></h3>
-        ${ent.length ? `<table class="tbl click"><thead><tr><th>Grund</th><th>von</th><th>bis</th></tr></thead><tbody>${ent.map(({ e, i }) => `<tr data-p="${pi}" data-i="${i}"><td>${esc(e.reason)}${e.comment ? `<br><small>${esc(e.comment)}</small>` : ''}</td><td class="nw">${C.fmt.deShort(e.from)}${e.from.slice(0, 4)}</td><td class="nw">${C.fmt.deShort(e.to)}${e.to.slice(0, 4)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Einträge.</p>'}</section>`;
+        <div class="kpis"><div><b>${pp.days}</b><span>Urlaubsanspruch</span></div><div><b>${st.urlaub}</b><span>${esc(p.reasons[0])} genommen</span></div>
+        <div class="${st.rest < 0 ? 'neg' : ''}"><b>${st.rest}</b><span>Resturlaub</span></div><div><b>${st.total}</b><span>Abwesend gesamt</span></div></div>
+        <p class="small">${p.reasons.map(r => esc(r) + ': ' + (st.byReason[r] || 0)).join(' · ')}</p>
+        ${ent.length ? `<table class="tbl click"><thead><tr><th>Grund</th><th>von</th><th>bis</th><th class="r">Tage</th></tr></thead><tbody>${ent.map(({ e, i, s }) => `<tr data-p="${pi}" data-i="${i}"${s && s.inYear ? '' : ' class="other"'}><td>${esc(e.reason)}${e.comment ? `<br><small>${esc(e.comment)}</small>` : ''}</td><td class="nw">${C.fmt.deShort(e.from)}${e.from.slice(0, 4)}</td><td class="nw">${C.fmt.deShort(e.to)}${e.to.slice(0, 4)}</td><td class="r">${s && s.inYear ? s.days : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Einträge.</p>'}</section>`;
     });
     $('#subMain').innerHTML = h;
     $('#btnPers').onclick = () => editPerson(-1);
@@ -416,7 +421,7 @@
       { key: 'days', label: 'Urlaubstage im Jahr', type: 'number', value: pp.days },
       { key: 'color', label: 'Farbe im Kalender', type: 'color', value: pp.color }
     ], v => { pp.name = v.name; pp.days = +v.days || 0; pp.color = v.color; if (pi < 0) p.persons.push(pp); commit('Gespeichert.'); },
-    pi >= 0 ? { label: 'Person löschen', onClick: () => { if (!confirmBox('„' + pp.name + '“ mit allen ' + pp.entries.length + ' Abwesenheiten löschen?')) return false; p.persons.splice(pi, 1); commit('Gelöscht.'); } } : null);
+    pi >= 0 ? { label: 'Person löschen', onClick: () => { if (!confirmBox('„' + pp.name + '“ mit allen ' + pp.entries.length + ' Abwesenheiten löschen?')) return false; const bf = JSON.stringify(data); p.persons.splice(pi, 1); commitUndo('„' + pp.name + '“ gelöscht.', bf); } } : null);
   }
   function editAbwesenheit(pi, i, preset) {
     const p = prof();
@@ -440,7 +445,7 @@
       if (v.comment) o.comment = v.comment;
       if (i >= 0) pp.entries[i] = o; else pp.entries.push(o);
       commit('Gespeichert.');
-    }, i >= 0 ? { label: 'Löschen', onClick: () => { if (!confirmBox('Abwesenheit löschen?')) return false; p.persons[pi].entries.splice(i, 1); commit('Gelöscht.'); } } : null);
+    }, i >= 0 ? { label: 'Löschen', onClick: () => { const bf = JSON.stringify(data); p.persons[pi].entries.splice(i, 1); commitUndo('Abwesenheit gelöscht.', bf); } } : null);
   }
 
   function subFerien() {
@@ -564,10 +569,10 @@
     });
     $('#pNew').onclick = () => { const n = prompt('Name des neuen Profils:', 'Neues Profil'); if (!n) return; const np = newProfile(n); np.bundesland = prof().bundesland; np.holidays = defaultHolidays(np.bundesland); np.holidaysBl = true; data.profiles.push(np); data.activeProfile = np.id; commit('Profil angelegt.'); };
     $('#pCopy').onclick = () => { const np = JSON.parse(JSON.stringify(p)); np.id = 'p' + Date.now().toString(36); np.name = p.name + ' (Kopie)'; data.profiles.push(np); data.activeProfile = np.id; commit('Profil kopiert.'); };
-    $('#pDel').onclick = () => { if (!confirmBox('Profil „' + p.name + '“ mit allen Einträgen löschen?')) return; data.profiles = data.profiles.filter(x => x !== p); data.activeProfile = data.profiles[0].id; commit('Profil gelöscht.'); };
+    $('#pDel').onclick = () => { if (!confirmBox('Profil „' + p.name + '“ mit allen Einträgen löschen?')) return; const bf = JSON.stringify(data); data.profiles = data.profiles.filter(x => x !== p); data.activeProfile = data.profiles[0].id; commitUndo('Profil gelöscht.', bf); };
     $('#dExp').onclick = exportData;
     $('#dImp').onclick = () => $('#dFile').click();
-    $('#dFile').onchange = e => importData(e.target.files[0]);
+    $('#dFile').onchange = e => { importData(e.target.files[0]); e.target.value = ''; };
     $('#dReset').onclick = () => { if (!confirmBox('Wirklich ALLE Profile und Einträge in diesem Browser löschen? Vorher am besten exportieren.')) return; data = normalize(null); ferienUser = {}; store(KEY_FERIEN, ferienUser); commit('Alles gelöscht.'); };
   }
   function download(name, blob) {
@@ -585,6 +590,17 @@
     const t = new Date(), stamp = t.getFullYear() + String(t.getMonth() + 1).padStart(2, '0') + String(t.getDate()).padStart(2, '0');
     const out = Object.assign({}, data, { ferienUser, exportiert: t.toISOString() });
     download('Jahreskalender_Sicherung_' + stamp + '.json', new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
+    backup.last = Date.now(); backup.changes = 0; backup.snooze = 0; store(KEY_BACKUP, backup);
+    if (ui.tab === 'kalender') render();
+  }
+  function backupHint() {
+    const DAY = 864e5, now = Date.now(), p = prof();
+    const has = data.profiles.some(x => x.birthdays.length + x.termine.length + x.persons.length > 0);
+    if (!has || !backup.changes || (backup.snooze || 0) > now) return '';
+    if (backup.last && now - backup.last < 30 * DAY) return '';
+    const seit = backup.last ? 'Deine letzte Sicherung ist ' + Math.floor((now - backup.last) / DAY) + ' Tage her.' : 'Für diesen Browser ist noch keine Sicherung vermerkt.';
+    return `<div class="note bkHint"><b>💾 ${seit}</b> Deine Einträge liegen nur in diesem Browser. Eine Sicherungsdatei schützt vor Datenverlust und bringt den Kalender auf andere Geräte.
+      <div class="bkBtns"><button class="btn primary sm" id="bkNow">Jetzt sichern</button><button class="btn sm" id="bkLater">Später erinnern</button></div></div>`;
   }
   function importData(file) {
     if (!file) return;
@@ -671,14 +687,12 @@
       <h3 class="hTitle">Die Bereiche der App</h3>
       <div class="hsec">
         <details open><summary>📅 Kalender</summary>
-          <p>Zeigt das ganze Jahr (12 Spalten) oder einen Monat – am Handy ist die Monatsansicht praktischer. Mit ‹ und › oben wechselst du das Jahr.</p>
+          <p>Zeigt das ganze Jahr (12 Spalten) oder einen Monat – am Handy ist die Monatsansicht praktischer. Mit ‹ und › oben wechselst du das Jahr, „📍 Heute“ springt zum heutigen Tag. Am PC findest du rechts in der Reiterzeile die Umschaltung Jahr/Monat und die Zahl der Arbeits- und freien Tage.</p>
           <p><b>Auf einen Tag tippen</b> zeigt alle Einträge des Tages. Dort kannst du direkt einen Termin, Geburtstag oder eine Abwesenheit für diesen Tag anlegen.</p>
           <p>Farben: <span class="sw" style="background:var(--sat)"></span> Samstag/freier Wochentag, <span class="sw" style="background:var(--sun)"></span> Sonntag, <span class="sw" style="background:var(--hol)"></span> freier Feiertag, <span class="sw" style="background:var(--fer)"></span> grüner Streifen am rechten Rand = Schulferien, farbige Balken = Abwesenheiten. Ein * vor dem Feiertag bedeutet arbeitsfrei.</p>
           <p>Passt ein Eintrag nicht in die Zelle, wird die Schrift automatisch kleiner.</p></details>
-        <details><summary>📋 Liste</summary>
-          <p>Alle Geburtstage, Termine und Feiertage des Jahres untereinander, mit Suche. Über „Drucken“ bekommst du die Liste auf Papier.</p></details>
         <details><summary>🏖️ Urlaub</summary>
-          <p>Übersicht je Person: Urlaubsanspruch, genommene Tage, Resturlaub und alle Abwesenheiten des Jahres. Gezählt werden nur Arbeitstage – Wochenenden und freie Feiertage nicht.</p>
+          <p>Unter <b>Eingaben → Abwesenheit</b> steht je Person die Übersicht: Urlaubsanspruch, genommene Tage, Resturlaub und alle Abwesenheiten mit der Zahl der Tage. Gezählt werden nur Arbeitstage – Wochenenden und freie Feiertage nicht. Mit „Drucken“ bekommst du die Übersicht auf Papier.</p>
           <p>Unten im Kalender steht hinter jedem Namen z. B. „16/30“ = 16 von 30 Urlaubstagen genommen.</p></details>
         <details><summary>✏️ Eingaben</summary>
           <p><b>Geburtstage:</b> Name und Geburtsdatum mit Jahr – das Alter wird jedes Jahr neu berechnet. Mit „Kurzname“ legst du fest, was im Kalender steht.</p>
@@ -728,16 +742,27 @@
     dlg.showModal();
   }
 
-  function commit(msg) { save(); rebuild(); render(); if (msg) toast(msg); }
+  function commit(msg) { backup.changes = (backup.changes || 0) + 1; store(KEY_BACKUP, backup); save(); rebuild(); render(); if (msg) toast(msg); }
   // breite Tabellen am Handy seitlich scrollbar machen statt abzuschneiden (auch bei Teil-Neuaufbau)
   function wrapTables() {
     $$('table.tbl', $('#main')).forEach(t => { if (!t.parentElement.classList.contains('tblWrap')) { const w = document.createElement('div'); w.className = 'tblWrap'; t.before(w); w.append(t); } });
   }
   new MutationObserver(wrapTables).observe($('#main'), { childList: true, subtree: true });
   function render() {
+    $('#tabTools').innerHTML = '';
     renderHeader();
     document.body.dataset.tab = ui.tab;
-    (({ kalender: renderKalender, liste: renderListe, abwesenheit: renderAbwesenheit, eingaben: renderEingaben, einstellungen: renderEinstellungen, hilfe: renderHilfe })[ui.tab] || renderKalender)();
+    try {
+      (({ kalender: renderKalender, eingaben: renderEingaben, einstellungen: renderEinstellungen, hilfe: renderHilfe })[ui.tab] || renderKalender)();
+    } catch (e) {
+      // Notfall-Anzeige: Daten bleiben erhalten und lassen sich sichern, statt einer leeren Seite
+      console.error(e);
+      $('#main').innerHTML = `<section class="card note"><b>⚠️ Beim Anzeigen ist ein Fehler aufgetreten.</b>
+        <p>Deine Daten sind nicht verloren. Sichere sie bitte zuerst und melde den Fehler mit diesem Text:<br><code>${esc(e.message)}</code></p>
+        <button class="btn primary" id="errExp">Daten exportieren</button> <button class="btn" id="errHome">Zum Kalender</button></section>`;
+      $('#errExp').onclick = exportData;
+      $('#errHome').onclick = () => { ui.tab = 'kalender'; saveUI(); location.reload(); };
+    }
   }
   // Android-App: Zurück-Taste und Drucken
   window.__androidBack = function () {
@@ -749,11 +774,12 @@
   if (window.AndroidApp && window.AndroidApp.print) window.print = () => window.AndroidApp.print(document.title);
 
   function init() {
-    $$('.tabs button').forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; saveUI(); render(); window.scrollTo(0, 0); });
+    $$('.tabs > button').forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; saveUI(); render(); window.scrollTo(0, 0); });
     $('#yPrev').onclick = () => { data.year--; commit(); autoFerien(); };
     $('#yNext').onclick = () => { data.year++; commit(); autoFerien(); };
     $('#profileSel').onchange = e => { data.activeProfile = e.target.value; commit(); autoFerien(); };
     $('#btnPdf').onclick = openPdfDialog;
+    $('#btnToday').onclick = goToday;
     $('#btnHelp').onclick = () => { ui.tab = 'hilfe'; saveUI(); render(); window.scrollTo(0, 0); };
     rebuild(); render(); autoFerien();
     if (firstStart && !ui.welcomed) setTimeout(welcomeDialog, 200);

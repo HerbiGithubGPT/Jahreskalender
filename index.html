@@ -26,16 +26,16 @@
 <header class="top">
   <div class="brand"><img src="icons/icon-192.png" alt="" width="28" height="28"><span>Jahreskalender</span></div>
   <div class="yearNav"><button class="btn icon" id="yPrev" aria-label="Vorjahr">‹</button><b id="year"></b><button class="btn icon" id="yNext" aria-label="Folgejahr">›</button></div>
+  <button class="btn today" id="btnToday" title="Zum heutigen Tag springen" aria-label="Heute"><span class="tIc">📍</span><span class="tTx"> Heute</span></button>
   <select id="profileSel" aria-label="Profil"></select>
   <button class="btn icon help" id="btnHelp" aria-label="Hilfe und Handbuch" title="Hilfe und Handbuch">?</button>
   <button class="btn primary" id="btnPdf">PDF</button>
 </header>
 <nav class="tabs">
   <button data-tab="kalender"><span class="ti">📅</span> <span>Kalender</span></button>
-  <button data-tab="liste"><span class="ti">📋</span> <span>Liste</span></button>
-  <button data-tab="abwesenheit"><span class="ti">🏖️</span> <span>Urlaub</span></button>
   <button data-tab="eingaben"><span class="ti">✏️</span> <span>Eingaben</span></button>
   <button data-tab="einstellungen"><span class="ti">⚙️</span> <span>Einstellungen</span></button>
+  <div id="tabTools" class="tabTools"></div>
 </nav>
 <main id="main"></main>
 <dialog id="dlg"><form method="dialog" onsubmit="return false"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><div class="dlgFoot" id="dlgFoot"></div></form></dialog>
