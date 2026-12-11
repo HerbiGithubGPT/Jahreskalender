@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.40';
+  const APP_VERSION = '1.0.41';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -250,9 +250,9 @@
       el.tabIndex = 0; el.setAttribute('role', 'button');
       el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dayDialog(el.dataset.d); } };
     });
-    if (jumpToday) { jumpToday = false; requestAnimationFrame(() => {
+    if (jumpToday) { const start = jumpToday === 'start'; jumpToday = false; requestAnimationFrame(() => {
       const el = $('[data-d="' + todayISO() + '"]', $('#main'));
-      if (el) { el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); }
+      if (el) { el.scrollIntoView({ block: 'center', inline: 'center', behavior: start ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); }
     }); }
     if (ui.view === 'jahr') requestAnimationFrame(fitCells);
   }
@@ -882,6 +882,11 @@
     $('#btnPdf').onclick = openPdfDialog;
     $('#btnToday').onclick = goToday;
     $('#btnHelp').onclick = () => { ui.tab = 'hilfe'; saveUI(); render(); window.scrollTo(0, 0); };
+    // Beim Start immer den Kalender mit dem heutigen Tag zeigen (Jahres- oder Monatsansicht bleibt wie zuletzt gewählt)
+    const t = new Date();
+    ui.tab = 'kalender'; ui.month = t.getMonth() + 1; saveUI();
+    if (data.year !== t.getFullYear()) { data.year = t.getFullYear(); save(); }
+    jumpToday = 'start';
     rebuild(); render(); autoFerien();
     if (firstStart && !ui.welcomed) setTimeout(welcomeDialog, 200);
     // Schnellzugriff "PDF erstellen" aus dem Startmenü / App-Symbol
