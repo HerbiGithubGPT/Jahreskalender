@@ -45,6 +45,10 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .seg button.on { background: var(--blue2); color: #fff; }
 .kalTitle { margin: 4px 0 6px; font-size: 20px; }
 .yearWrap { overflow-x: auto; background: #fff; border: 1px solid #000; }
+/* Kalenderkopf (Überschrift + Monatsnamen) bleibt beim Scrollen unter den Leisten stehen */
+.yStick { position: sticky; top: var(--stickTop, 96px); z-index: 15; background: var(--bg); padding-top: 4px; }
+.yHeadWrap { overflow: hidden; background: #fff; border: 1px solid #000; border-bottom: 0; }
+.yStick + .yearWrap { border-top: 0; }
 .year { display: grid; grid-template-columns: repeat(12, minmax(92px, 1fr)); min-width: 1110px; font-family: "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, sans-serif; }
 .mcol { border-left: 1px solid #000; }
 .mcol:first-child { border-left: 0; }
@@ -213,6 +217,7 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
   body { background: #fff; } main { padding: 0; max-width: none !important; }
   .card { break-inside: avoid; border-color: #999; }
   .yearWrap { overflow: visible; } .year { min-width: 0; }
+  .yStick { position: static; } .yHeadWrap { overflow: visible; }
 }
 
 .tbl tr.other td { color: var(--muted); }

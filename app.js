@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.41';
+  const APP_VERSION = '1.0.42';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -198,9 +198,12 @@
       <span class="info">${Y.workdays} Arbeitstage · ${Y.freedays} freie Tage</span></div>`;
     let body = '';
     if (ui.view === 'jahr') {
-      body = `<h2 class="kalTitle">${esc((p.title || 'Jahreskalender') + ' ' + y)}</h2><div class="yearWrap"><div class="year">`;
+      // Überschrift und Monatsnamen bleiben beim Scrollen oben stehen (eigener Kopf, der waagerecht mitscrollt)
+      body = `<div class="yBox"><div class="yStick"><h2 class="kalTitle">${esc((p.title || 'Jahreskalender') + ' ' + y)}</h2>
+        <div class="yHeadWrap"><div class="year yHead">${C.MONTHS.map(mn => `<div class="mcol"><div class="mhead">${mn}</div></div>`).join('')}</div></div></div>
+        <div class="yearWrap"><div class="year">`;
       for (let m = 1; m <= 12; m++) {
-        body += `<div class="mcol"><div class="mhead">${C.MONTHS[m - 1]}</div>`;
+        body += `<div class="mcol">`;
         const dim = C.daysInMonth(y, m);
         for (let dd = 1; dd <= 31; dd++) {
           if (dd > dim) { body += '<div class="day empty"></div>'; continue; }
@@ -215,7 +218,7 @@
         }
         body += '</div>';
       }
-      body += '</div></div>' + kalFooter();
+      body += '</div></div></div>' + kalFooter();
     } else {
       const m = ui.month, dim = C.daysInMonth(y, m);
       body = `<div class="monthNav"><button class="btn icon" id="mPrev" aria-label="Vormonat">‹</button><h2>${C.MONTHS[m - 1]} ${y}</h2><button class="btn icon" id="mNext" aria-label="Folgemonat">›</button></div><div class="mlist">`;
@@ -254,7 +257,19 @@
       const el = $('[data-d="' + todayISO() + '"]', $('#main'));
       if (el) { el.scrollIntoView({ block: 'center', inline: 'center', behavior: start ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); }
     }); }
-    if (ui.view === 'jahr') requestAnimationFrame(fitCells);
+    if (ui.view === 'jahr') {
+      requestAnimationFrame(fitCells);
+      setStickTop();
+      const yw = $('.yearWrap'), yh = $('.yHeadWrap');
+      if (yw && yh) yw.addEventListener('scroll', () => { yh.scrollLeft = yw.scrollLeft; }, { passive: true });
+    }
+  }
+  // Höhe der oben festen Leisten (Kopfzeile, am PC auch die Reiter): darunter bleibt der Kalenderkopf stehen
+  function setStickTop() {
+    const top = $('.top'), tabs = $('.tabs');
+    let h = top ? top.offsetHeight : 0;
+    if (tabs && getComputedStyle(tabs).position === 'sticky') h = Math.max(h, (parseFloat(getComputedStyle(tabs).top) || 0) + tabs.offsetHeight);
+    document.documentElement.style.setProperty('--stickTop', h + 'px');
   }
   // Text in den Tageszellen: bis zum Rand schreiben, bei Platzmangel Schrift verkleinern
   function fitCells() {
@@ -273,7 +288,7 @@
   }
   const wideScreen = window.matchMedia('(min-width: 701px)');
   wideScreen.addEventListener('change', () => { if (ui.tab === 'kalender') render(); });
-  window.addEventListener('resize', () => { if (ui.tab === 'kalender' && ui.view === 'jahr') fitCells(); });
+  window.addEventListener('resize', () => { if (ui.tab === 'kalender' && ui.view === 'jahr') { fitCells(); setStickTop(); } });
   // feste Spur je Person, damit die Balken über mehrere Tage durchgehend sind
   function absSlots(d) {
     if (!d.abs.length) return '';
