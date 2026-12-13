@@ -49,6 +49,8 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .yStick { position: sticky; top: var(--stickTop, 96px); z-index: 15; background: var(--bg); padding-top: 4px; }
 .yHeadWrap { overflow: hidden; background: #fff; border: 1px solid #000; border-bottom: 0; }
 .yStick + .yearWrap { border-top: 0; }
+/* Steht der Kalenderkopf ganz oben, kein zusätzlicher Abstand: gleich wie im festgehaltenen Zustand */
+#main:has(> .yBox:first-child) { padding-top: 0; }
 .year { display: grid; grid-template-columns: repeat(12, minmax(92px, 1fr)); min-width: 1110px; font-family: "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, sans-serif; }
 .mcol { border-left: 1px solid #000; }
 .mcol:first-child { border-left: 0; }
