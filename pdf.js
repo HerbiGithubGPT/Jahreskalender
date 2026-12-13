@@ -227,7 +227,7 @@
           st.entries.forEach(e => {
             if (!e.inYear) return;
             const to = e.to || e.from;
-            const text = C.absenceTip(st.person.name, e);
+            const text = C.absenceTip(st.person.name, e, prof);
             for (let m = m0 + 1; m <= m1; m++) {
               const ms = C.iso(Y.year, m, 1), me = C.iso(Y.year, m, C.daysInMonth(Y.year, m));
               if (e.from > me || to < ms) continue;

@@ -313,12 +313,30 @@
     return { year: y, days, hols, ferien: fr, stats, workdays, freedays: total - workdays, total };
   }
 
+  // Ganze Abwesenheit (auch über den Jahreswechsel): Kalendertage und davon Arbeitstage
+  function absenceDays(e, prof) {
+    const to = e.to || e.from, maps = {};
+    let work = 0;
+    for (let s = e.from; s <= to; s = addDays(s, 1)) {
+      const y = yearOf(s);
+      const m = maps[y] || (maps[y] = workdayMap(y, prof, holidays(y, prof.holidays)));
+      if (m[s]) work++;
+    }
+    return { total: diffDays(e.from, to) + 1, work };
+  }
+  // „10 Urlaubstage“ für den ersten Grund (Urlaub), sonst „10 Arbeitstage“
+  function workLabel(n, reason, prof) {
+    const urlaub = prof && prof.reasons && reason === prof.reasons[0];
+    return n + (urlaub ? (n === 1 ? ' Urlaubstag' : ' Urlaubstage') : (n === 1 ? ' Arbeitstag' : ' Arbeitstage'));
+  }
+
   // Kommentartext einer Abwesenheit, z. B. "Van. und Herb. Urlaub: Dubai 2027\n08.02.2027 - 21.02.2027 / 14 Tage"
-  function absenceTip(name, e) {
-    // Kommentar zum Balken: "Vanessa: Dubai 14 Tage" und darunter der Zeitraum
+  function absenceTip(name, e, prof) {
+    // Kommentar zum Balken: "Vanessa: Dubai 14 Tage (10 Urlaubstage)" und darunter der Zeitraum
     const to = e.to || e.from, n = diffDays(e.from, to) + 1;
     const d = x => x.slice(8, 10) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4);
-    return name + ': ' + (e.comment || e.reason) + ' ' + n + (n === 1 ? ' Tag' : ' Tage') + '\n' + d(e.from) + (to !== e.from ? ' - ' + d(to) : '');
+    const w = prof ? ' (' + workLabel(absenceDays(e, prof).work, e.reason, prof) + ')' : '';
+    return name + ': ' + (e.comment || e.reason) + ' ' + n + (n === 1 ? ' Tag' : ' Tage') + w + '\n' + d(e.from) + (to !== e.from ? ' - ' + d(to) : '');
   }
 
   const fmt = {
@@ -334,6 +352,6 @@
 
   const api = { DAY, iso, parseISO, toISO, addDays, dow, diffDays, yearOf, daysInMonth, isLeap, WD, WD_LONG, MONTHS,
     FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, HOLIDAYS_BY_STATE, holidaysForState, easter, holidays, moonPhases, seasonJD, jdToLocal,
-    isoWeek, absenceTip, absBar, ferBar, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
+    isoWeek, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

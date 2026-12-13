@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.45';
+  const APP_VERSION = '1.0.46';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -300,7 +300,7 @@
     let h = '';
     for (let k = 0; k <= max; k++) {
       const a = d.abs.find(x => act.indexOf(x.pi) === k);
-      h += a ? `<i style="background:${esc(a.color)}" title="${esc(C.absenceTip(a.name, a))}"></i>` : '<i></i>';
+      h += a ? `<i style="background:${esc(a.color)}" title="${esc(C.absenceTip(a.name, a, prof()))}"></i>` : '<i></i>';
     }
     return h;
   }
@@ -336,7 +336,14 @@
       const key = it.type === 'geburtstag' && it.bi != null ? 'g' + it.bi : it.type === 'termin' && it.ti != null ? 't' + it.ti : '';
       return li(it.type, html, key, it.name || it.text);
     })
-      .concat(d.abs.map(a => li('absit', `<i style="background:${esc(a.color)}"></i>${esc(a.name)}: ${esc(a.reason)}${a.comment ? ' – ' + esc(a.comment) : ''} <small>${dateDE(a.from)} – ${dateDE(a.to)}</small>`, 'a' + a.pi + '_' + a.ei, a.name + ' ' + a.reason)))
+      .concat(d.abs.map(a => {
+        // Wie lange insgesamt weg, wie viele Arbeits- bzw. Urlaubstage, beim Urlaub auch der Resturlaub des Jahres
+        const n = C.absenceDays(a, prof()), st = Y.stats[a.pi];
+        const urlaub = a.reason === prof().reasons[0];
+        const info = n.total + (n.total === 1 ? ' Tag' : ' Tage') + ' weg · davon ' + C.workLabel(n.work, a.reason, prof())
+          + (urlaub && st && +st.person.days ? ' · Resturlaub ' + data.year + ': ' + st.rest + ' von ' + st.person.days : '');
+        return li('absit', `<i style="background:${esc(a.color)}"></i><span>${esc(a.name)}: ${esc(a.reason)}${a.comment ? ' – ' + esc(a.comment) : ''} <small>${dateDE(a.from)} – ${dateDE(a.to)}</small><small class="absDays">${esc(info)}</small></span>`, 'a' + a.pi + '_' + a.ei, a.name + ' ' + a.reason);
+      }))
       .concat(d.ferien ? [li('ferit', esc(d.ferien), 'f', d.ferien)] : []);
     $('#dlgBody').innerHTML = `<p class="dayInfo">${d.work ? 'Arbeitstag' : 'arbeitsfreier Tag'}${d.kw || C.isoWeek(s) ? ' · KW ' + C.isoWeek(s) : ''}</p>
       ${rows.length ? `<ul class="dayList">${rows.join('')}</ul>` : '<p class="muted">Keine Einträge.</p>'}`;

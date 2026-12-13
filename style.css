@@ -108,6 +108,7 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .it.jahreszeit, .it.mond, .it.ferit { color: var(--muted); font-size: 13px; }
 .absit { display: flex; align-items: center; gap: 6px; }
 .absit i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 6px; }
+.absit .absDays { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
 
 /* Listen, Karten, Formulare */
 .listHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
