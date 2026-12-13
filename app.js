@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.44';
+  const APP_VERSION = '1.0.45';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -14,7 +14,8 @@
   const FERIEN_KURZ = { Winterferien: 'Winter', Osterferien: 'Ostern', Pfingstferien: 'Pfingsten', Sommerferien: 'Sommer', Herbstferien: 'Herbst', Weihnachtsferien: 'Weihnachten' };
   const DEFAULT_COLORS = { sat: '#d6e4f5', sun: '#8eb4e3', holiday: '#e6b8b7', ferien: '#92d899' };
   const SHOW_LABELS = { feiertage: 'Fest-, Feier- und Gedenktage', ferien: 'Schulferien', geburtstage: 'Geburtstage', jahreszeiten: 'Jahreszeiten, Sommerzeit',
-    kw: 'Kalenderwochen', mond: 'Mondphasen', termine: 'Termine', abwesenheit: 'Abwesenheit (Urlaub, krank …)' };
+    kw: 'Kalenderwochen', mond: 'Mondphasen', termine: 'Termine', abwesenheit: 'Abwesenheit (Urlaub, krank …)',
+    absLuecke: 'Abwesenheitsbalken an freien Tagen unterbrechen', ferLuecke: 'Ferienstreifen an freien Tagen unterbrechen' };
 
   // ---------------------------------------------------------------- Daten
   // Feiertags-Voreinstellung: bundesweite Feiertage plus die gesetzlichen des Bundeslandes
@@ -30,6 +31,7 @@
   function newProfile(name) {
     const hol = defaultHolidays('NW');
     const show = {}; Object.keys(SHOW_LABELS).forEach(k => show[k] = true);
+    show.ferLuecke = false;   // Schulferien standardmäßig durchgehend
     return { id: 'p' + Date.now().toString(36), name: name || 'Mein Kalender', bundesland: 'NW', show, holidays: hol,
       weekdays: [true, true, true, true, true, false, false], reasons: ['Urlaub', 'Gleittage', 'Sonderurlaub', 'Krank'],
       title: 'Jahreskalender', legend: ['', ''], colors: Object.assign({}, DEFAULT_COLORS), birthdays: [], termine: [], persons: [] };
@@ -210,11 +212,12 @@
           const s = C.iso(y, m, dd), d = Y.days[s];
           const lines = [].concat(d.top, d.mid, d.bot).map(lineText);
           const tip = d.items.map(it => it.text).join('\n');
+          const ferOn = C.ferBar(d, p.show), absOn = C.absBar(d, p.show);
           body += `<div class="day${d.ferien ? ' fer' : ''}${s === todayISO() ? ' today' : ''}" data-d="${s}" title="${esc(tip)}">
             <div class="dn ${dayClass(d)}"><b>${String(dd).padStart(2, '0')} ${C.WD[C.dow(s)]}</b>${d.kw ? `<i>${d.kw}.KW</i>` : ''}</div>
             <div class="tx${d.moon ? ' hm' : ''}">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
             ${d.moon ? `<span class="moon">${d.moon.full ? '○' : '●'}</span>` : ''}
-            ${d.ferien ? '<i class="fs"></i>' : ''}<div class="abs${absMany ? ' many' : ''}">${absSlots(d)}</div></div>`;
+            ${ferOn ? '<i class="fs"></i>' : ''}<div class="abs${absMany ? ' many' : ''}">${absOn ? absSlots(d) : ''}</div></div>`;
         }
         body += '</div>';
       }
@@ -225,7 +228,7 @@
       for (let dd = 1; dd <= dim; dd++) {
         const s = C.iso(y, m, dd), d = Y.days[s];
         const items = d.items.filter(it => it.type !== 'mond' || true);
-        body += `<div class="mrow${d.ferien ? ' fer' : ''}${s === todayISO() ? ' today' : ''}" data-d="${s}">
+        body += `<div class="mrow${C.ferBar(d, p.show) ? ' fer' : ''}${s === todayISO() ? ' today' : ''}" data-d="${s}">
           <div class="dn ${dayClass(d)}"><b>${String(dd).padStart(2, '0')}</b><span>${C.WD[C.dow(s)]}</span>${d.kw ? `<i>KW ${d.kw}</i>` : ''}</div>
           <div class="mtx">${items.map(it => `<div class="it ${it.type}">${esc(lineText(it))}</div>`).join('')}
           ${d.abs.map(a => `<div class="it absit"><i style="background:${esc(a.color)}"></i>${esc(a.name)}: ${esc(a.reason)}${a.comment ? ' – ' + esc(a.comment) : ''}</div>`).join('')}

@@ -137,7 +137,7 @@
           const absW = Math.max(2.2, colW * 0.04), absGap = 0.6;
           let slots = 0;
           // (gezeichnet werden die Balken erst nach allen Tagen des Monats, siehe unten)
-          d.abs.forEach(a => { slots = Math.max(slots, activeP.indexOf(a.pi) + 1); });
+          if (C.absBar(d, prof.show)) d.abs.forEach(a => { slots = Math.max(slots, activeP.indexOf(a.pi) + 1); });
           const absSpace = slots ? slots * (absW + absGap) + 0.6 : 0;
           // Datum "01 Fr"
           doc.setTextColor(0, 0, 0);
@@ -157,7 +157,7 @@
             const startY = y0 + rowH / 2 - (lines.length - 1) * lh / 2;
             // Streifen (Ferien, Urlaub) an diesem Tag: Text möglichst davor enden lassen. Nur wenn er dafür
             // deutlich kleiner werden müsste, läuft er wie bisher bis zum Rand unter den halbtransparenten Streifen.
-            const cover = (slots ? ferW + absSpace : (d.ferien && prof.show.ferien !== false ? ferW + 0.4 : 0));
+            const cover = (slots ? ferW + absSpace : (C.ferBar(d, prof.show) ? ferW + 0.4 : 0));
             const shortW = colW - dateW - 1.8 - Math.max(moonRight, cover);
             lines.forEach((ln, i) => {
               let f = cover > moonRight ? fitText(ln, shortW, fsText, fsText * 0.55, 'normal') : null;
@@ -179,7 +179,7 @@
           if (prof.show.ferien !== false) {
             let fStart = 0;
             for (let dd = 1; dd <= dim + 1; dd++) {
-              const isF = dd <= dim && !!Y.days[C.iso(Y.year, m, dd)].ferien;
+              const isF = dd <= dim && C.ferBar(Y.days[C.iso(Y.year, m, dd)], prof.show);
               if (isF && !fStart) fStart = dd;
               if (!isF && fStart) { fill(colors.ferien); rect(x0 + colW - ferW, gridTop + (fStart - 1) * rowH, ferW - 0.3, (dd - fStart) * rowH, 'F'); fStart = 0; }
             }
@@ -187,7 +187,8 @@
           activeP.forEach((si, slot) => {
             let start = 0, color = null;
             for (let dd = 1; dd <= dim + 1; dd++) {
-              const a = dd <= dim ? Y.days[C.iso(Y.year, m, dd)].abs.find(x => x.pi === si) : null;
+              const dy = dd <= dim ? Y.days[C.iso(Y.year, m, dd)] : null;
+              const a = dy && C.absBar(dy, prof.show) ? dy.abs.find(x => x.pi === si) : null;
               if (a && !start) { start = dd; color = a.color; }
               if (!a && start) {
                 fill(color || '#888888');

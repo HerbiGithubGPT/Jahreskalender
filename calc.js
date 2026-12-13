@@ -327,8 +327,13 @@
     deLong: s => WD_LONG[dow(s)] + ', ' + s.slice(8, 10) + '. ' + MONTHS[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4)
   };
 
+  // Streifen im Kalender: an arbeitsfreien Tagen (Wochenende, freier Feiertag, freier Termin) unterbrechen?
+  // Abwesenheit: standardmäßig unterbrochen (gezählt werden nur Arbeitstage), Schulferien: standardmäßig durchgehend
+  function absBar(d, show) { show = show || {}; return !!(d.abs && d.abs.length) && (!!d.work || show.absLuecke === false); }
+  function ferBar(d, show) { show = show || {}; return !!d.ferien && show.ferien !== false && (!!d.work || show.ferLuecke !== true); }
+
   const api = { DAY, iso, parseISO, toISO, addDays, dow, diffDays, yearOf, daysInMonth, isLeap, WD, WD_LONG, MONTHS,
     FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, HOLIDAYS_BY_STATE, holidaysForState, easter, holidays, moonPhases, seasonJD, jdToLocal,
-    isoWeek, absenceTip, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
+    isoWeek, absenceTip, absBar, ferBar, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);
