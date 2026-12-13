@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.43';
+  const APP_VERSION = '1.0.44';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -178,7 +178,7 @@
   function renderHeader() {
     $('#year').textContent = data.year;
     $('#profileSel').innerHTML = data.profiles.map(p => `<option value="${p.id}"${p.id === data.activeProfile ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
-    $$('.tabs > button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+    $$('.tabs > button').forEach(b => { b.classList.toggle('on', b.dataset.tab === ui.tab); if (b.dataset.tab === ui.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('#btnHelp').classList.toggle('on', ui.tab === 'hilfe');
   }
 
