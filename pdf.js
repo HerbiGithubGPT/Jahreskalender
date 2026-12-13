@@ -304,6 +304,8 @@
       }
       font('normal', 5.5); doc.setTextColor(90, 90, 90);
       text('* = arbeitsfreier Feiertag', rx - 95, fy + 9, { align: 'right' });
+      // kostenlose Variante: kleine Fußzeile unten rechts
+      if (opts.free) { font('normal', 5); text('Erstellt mit Jahreskalender – kostenlose Variante · herbigithubgpt.github.io/Jahreskalender', rx, H - M - 1.5, { align: 'right' }); }
     });
     return doc;
   }

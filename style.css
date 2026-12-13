@@ -227,3 +227,9 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
 }
 
 .tbl tr.other td { color: var(--muted); }
+
+/* Kostenlos / Pro */
+.proBadge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #f0b429; color: #1f2d3d; font-size: 11px; font-weight: 700; vertical-align: 2px; }
+.proTag { display: inline-block; margin-left: 5px; padding: 0 6px; border-radius: 999px; background: #fff4d6; color: #8a5a00; border: 1px solid #f0d58a; font-size: 10.5px; font-weight: 700; vertical-align: 1px; }
+.proHint { margin-top: 8px; }
+input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity: .6; }

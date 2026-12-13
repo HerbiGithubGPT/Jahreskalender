@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.47';
+  const APP_VERSION = '1.0.48';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -90,6 +90,39 @@
   if (ferienUser.bereinigt) { delete ferienUser.bereinigt; store(KEY_FERIEN, ferienUser); }
   // Sicherungs-Erinnerung: wann zuletzt exportiert, wie viele Änderungen seitdem
   const KEY_BACKUP = 'jk-backup-v1';
+
+  // ---------------------------------------------------------------- Kostenlos / Pro
+  // Pro schaltet frei: Urlaubsplaner für mehrere Personen, PDF A3–A0 und Halbjahre mit Kommentaren ohne Fußzeile,
+  // mehrere Profile, eigene Farben und Legende. Vorhandene Einträge werden in der kostenlosen Variante nie gelöscht oder gesperrt.
+  // In der Android-App entscheidet später Google Play (AndroidApp.isPro / buyPro), im Browser vorerst ein Testschalter (Standard: Pro).
+  const KEY_PRO = 'jk-pro-v1', PRO_PREIS = '2,99 €';
+  try { const q = new URLSearchParams(location.search).get('pro'); if (q === '0' || q === '1') localStorage.setItem(KEY_PRO, q); } catch (e) { /* ohne Speicher */ }
+  function isPro() {
+    try { if (window.AndroidApp && typeof window.AndroidApp.isPro === 'function') return !!window.AndroidApp.isPro(); } catch (e) { /* weiter mit Browser */ }
+    try { return localStorage.getItem(KEY_PRO) !== '0'; } catch (e) { return true; }
+  }
+  function setPro(on) { try { localStorage.setItem(KEY_PRO, on ? '1' : '0'); } catch (e) { /* ohne Speicher */ } }
+  const proTag = ' <span class="proTag">Pro</span>';
+  // Hinweisfenster, wenn eine Pro-Funktion angetippt wird
+  function proDialog(what) {
+    const dlg = $('#dlg'), store = window.AndroidApp && typeof window.AndroidApp.buyPro === 'function';
+    returnToDay = null;
+    $('#dlgTitle').textContent = '⭐ Jahreskalender Pro';
+    $('#dlgBody').innerHTML = `<p>${what ? '<b>' + esc(what) + '</b> gibt es' : 'Noch mehr Möglichkeiten gibt es'} in <b>Jahreskalender Pro</b> – einmalig ${PRO_PREIS}, kein Abo, keine Werbung.</p>
+      <ul class="wlist"><li>🏖️ Urlaubsplaner für bis zu 8 Personen</li><li>📄 PDF in A4 bis A0, auch als zwei Halbjahre mit größerer Schrift</li>
+      <li>💬 Kommentare im PDF, ohne Fußzeile</li><li>👥 Mehrere Profile, z. B. privat und Verein</li><li>🎨 Eigene Farben und Legende</li></ul>
+      <p class="small">Alle deine Einträge bleiben beim Freischalten erhalten.${store ? '' : ' <b>Testmodus:</b> Hier wird Pro nur zum Ausprobieren eingeschaltet – bezahlt wird später in der Android-App über Google Play.'}</p>`;
+    $('#dlgFoot').innerHTML = `<button class="btn" id="dlgCancel">Später</button><span class="sp"></span><button class="btn primary" id="dlgOk">Pro freischalten${store ? ' – ' + PRO_PREIS : ' (Test)'}</button>`;
+    $('#dlgCancel').onclick = () => dlg.close();
+    $('#dlgOk').onclick = () => {
+      dlg.close();
+      if (store) { window.AndroidApp.buyPro(); return; }
+      setPro(true); render(); toast('Pro ist eingeschaltet (Testmodus).');
+    };
+    dlg.showModal();
+  }
+  // Wird von der Android-App nach erfolgreichem Kauf aufgerufen
+  window.proFreigeschaltet = () => { render(); toast('Danke! Jahreskalender Pro ist freigeschaltet.'); };
   const backup = load(KEY_BACKUP) || {};
   const ui = Object.assign({ tab: 'kalender', sub: 'geburtstage', view: window.innerWidth < 800 ? 'monat' : 'jahr', month: new Date().getMonth() + 1, pdfSize: 'a4', pdfLayout: 'half' }, load(KEY_UI) || {});
   if (ui.tab === 'liste') ui.tab = 'kalender';   // Reiter „Liste“ gibt es nicht mehr
@@ -179,6 +212,7 @@
   // ---------------------------------------------------------------- Kopf
   function renderHeader() {
     $('#year').textContent = data.year;
+    const br = $('.brand span'); if (br) br.innerHTML = 'Jahreskalender' + (isPro() ? ' <b class="proBadge">Pro</b>' : '');
     $('#profileSel').innerHTML = data.profiles.map(p => `<option value="${p.id}"${p.id === data.activeProfile ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
     $$('.tabs > button').forEach(b => { b.classList.toggle('on', b.dataset.tab === ui.tab); if (b.dataset.tab === ui.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('#btnHelp').classList.toggle('on', ui.tab === 'hilfe');
@@ -451,8 +485,8 @@
   function subAbwesenheit() {
     const p = prof();
     // Übersicht (Anspruch, genommen, Rest) und Eingabe in einem: früher eigener Reiter „Urlaub“
-    let h = `<h2 class="printOnly">Urlaubsübersicht ${data.year} – ${esc(p.name)}</h2><div class="listHead"><span class="small">Bis zu 8 Personen. Gezählt werden nur Arbeitstage, Wochenenden und freie Feiertage nicht. Zahlen für ${data.year}.</span>
-      <button class="btn" onclick="window.print()">Drucken</button><button class="btn primary" id="btnPers"${p.persons.length >= 8 ? ' disabled' : ''}>+ Person</button></div>`;
+    let h = `<h2 class="printOnly">Urlaubsübersicht ${data.year} – ${esc(p.name)}</h2><div class="listHead"><span class="small">${isPro() ? 'Bis zu 8 Personen.' : 'Kostenlose Variante: 1 Person, mit Pro bis zu 8.'} Gezählt werden nur Arbeitstage, Wochenenden und freie Feiertage nicht. Zahlen für ${data.year}.</span>
+      <button class="btn" onclick="window.print()">Drucken</button><button class="btn primary" id="btnPers"${p.persons.length >= 8 ? ' disabled' : ''}>+ Person${!isPro() && p.persons.length >= 1 ? proTag : ''}</button></div>`;
     p.persons.forEach((pp, pi) => {
       const st = Y.stats[pi] || { urlaub: 0, rest: pp.days, total: 0, byReason: {}, entries: [] };
       const ent = pp.entries.map((e, i) => ({ e, i, s: st.entries[i] })).sort((a, b) => a.e.from < b.e.from ? 1 : -1);
@@ -464,7 +498,7 @@
         ${ent.length ? `<table class="tbl click"><thead><tr><th>Grund</th><th>von</th><th>bis</th><th class="r">Tage</th></tr></thead><tbody>${ent.map(({ e, i, s }) => `<tr data-p="${pi}" data-i="${i}"${s && s.inYear ? '' : ' class="other"'}><td>${esc(e.reason)}${e.comment ? `<br><small>${esc(e.comment)}</small>` : ''}</td><td class="nw">${C.fmt.deShort(e.from)}${e.from.slice(0, 4)}</td><td class="nw">${C.fmt.deShort(e.to)}${e.to.slice(0, 4)}</td><td class="r">${s && s.inYear ? s.days : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Einträge.</p>'}</section>`;
     });
     $('#subMain').innerHTML = h;
-    $('#btnPers').onclick = () => editPerson(-1);
+    $('#btnPers').onclick = () => (!isPro() && p.persons.length >= 1) ? proDialog('Der Urlaubsplaner für mehrere Personen') : editPerson(-1);
     $$('[data-ep]').forEach(b => b.onclick = () => editPerson(+b.dataset.ep));
     $$('[data-na]').forEach(b => b.onclick = () => editAbwesenheit(+b.dataset.na, -1));
     $$('tr[data-p]').forEach(tr => tr.onclick = () => editAbwesenheit(+tr.dataset.p, +tr.dataset.i));
@@ -621,23 +655,30 @@
       .map(k => `<label class="chk"><input type="checkbox" data-hol="${esc(k)}"${p.holidays[k] ? ' checked' : ''}><span>${esc(k)}${hDate[k] ? ` <small class="hd">${C.WD[C.dow(hDate[k])]} ${hDate[k].slice(8, 10)}.${hDate[k].slice(5, 7)}.</small>` : ''}</span></label>`).join('');
     const show = Object.entries(SHOW_LABELS).map(([k, v]) => `<label class="chk"><input type="checkbox" data-show="${k}"${p.show[k] !== false ? ' checked' : ''}><span>${v}</span></label>`).join('');
     const wd = C.WD_LONG.map((n, i) => `<label class="chk"><input type="checkbox" data-wd="${i}"${p.weekdays[i] ? ' checked' : ''}><span>${n}</span></label>`).join('');
-    const col = [['sat', 'Samstag / freier Wochentag'], ['sun', 'Sonntag'], ['holiday', 'Freier Feiertag'], ['ferien', 'Schulferien']].map(([k, l]) => `<label class="colr"><input type="color" data-col="${k}" value="${esc(p.colors[k])}"><span>${l}</span></label>`).join('');
+    const pro = isPro(), lock = pro ? '' : ' disabled';
+    const proHint = what => pro ? '' : `<p class="small proHint">🔒 ${what} gibt es in Pro. <button class="btn sm" data-pro="${what}">Mehr erfahren</button></p>`;
+    const col = [['sat', 'Samstag / freier Wochentag'], ['sun', 'Sonntag'], ['holiday', 'Freier Feiertag'], ['ferien', 'Schulferien']].map(([k, l]) => `<label class="colr"><input type="color" data-col="${k}" value="${esc(p.colors[k])}"${lock}><span>${l}</span></label>`).join('');
     $('#main').innerHTML = `
       <section class="card"><h3>Profil</h3>
         <div class="grid2"><label class="fld"><span>Name des Profils</span><input id="pName" value="${esc(p.name)}"></label>
         <label class="fld"><span>Überschrift des Kalenders</span><input id="pTitle" value="${esc(p.title)}"><small>Die Jahreszahl wird automatisch angehängt.</small></label>
-        <label class="fld"><span>Legende Zeile 1</span><input id="pLeg1" value="${esc(p.legend[0] || '')}"></label>
-        <label class="fld"><span>Legende Zeile 2</span><input id="pLeg2" value="${esc(p.legend[1] || '')}"></label></div>
-        <div class="btnrow"><button class="btn" id="pNew">Neues Profil</button><button class="btn" id="pCopy">Profil kopieren</button><button class="btn danger" id="pDel"${data.profiles.length < 2 ? ' disabled' : ''}>Profil löschen</button></div></section>
+        <label class="fld"><span>Legende Zeile 1${pro ? '' : proTag}</span><input id="pLeg1" value="${esc(p.legend[0] || '')}"${lock}></label>
+        <label class="fld"><span>Legende Zeile 2${pro ? '' : proTag}</span><input id="pLeg2" value="${esc(p.legend[1] || '')}"${lock}></label></div>
+        ${proHint('Eine eigene Legende und mehrere Profile')}
+        <div class="btnrow"><button class="btn" id="pNew">Neues Profil${pro ? '' : proTag}</button><button class="btn" id="pCopy">Profil kopieren${pro ? '' : proTag}</button><button class="btn danger" id="pDel"${data.profiles.length < 2 ? ' disabled' : ''}>Profil löschen</button></div></section>
       <section class="card"><h3>Was im Kalender erscheint</h3><div class="chks">${show}</div></section>
       <section class="card"><h3>Feiertage, die arbeitsfrei sind</h3><p class="small">Angehakt = freier Tag (Feld wird eingefärbt, zählt nicht als Arbeitstag). Nicht angehakt = Gedenktag bzw. Arbeitstag. Reihenfolge und Daten für ${data.year}.</p><div class="chks holCols">${hol}</div>
         <div class="btnrow" style="margin-top:12px;align-items:center"><label class="inl" style="margin-right:0">Bundesland
           <select id="blSel2">${Object.entries(C.BUNDESLAENDER).map(([k, v]) => `<option value="${k}"${k === p.bundesland ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
         <p class="small">Beim Wechsel des Bundeslands werden die <b>Schulferien</b> und die <b>gesetzlichen Feiertage</b> automatisch angepasst. Heiligabend, Silvester und Rosenmontag bleiben, wie du sie eingestellt hast. Wechselst du zurück, gilt wieder deine frühere Auswahl für dieses Bundesland.</p></section>
       <section class="card"><h3>Arbeitstage</h3><div class="chks c4">${wd}</div></section>
-      <section class="card"><h3>Farben</h3><div class="chks c4">${col}</div></section>
+      <section class="card"><h3>Farben${pro ? '' : proTag}</h3><div class="chks c4">${col}</div>${proHint('Eigene Farben')}</section>
       <section class="card"><h3>Abwesenheitsgründe</h3><p class="small">Der erste Grund wird vom Urlaubsanspruch abgezogen. Umbenennen ändert auch die vorhandenen Einträge.</p>
         <div class="grid4">${p.reasons.map((r, i) => `<input data-reason="${i}" value="${esc(r)}">`).join('')}</div></section>
+      <section class="card"><h3>${pro ? '⭐ Jahreskalender Pro' : 'Jahreskalender – kostenlose Variante'}</h3>
+        <p class="small">${pro ? 'Alle Funktionen sind freigeschaltet.' : 'Mit <b>Pro</b> (einmalig ' + PRO_PREIS + ', kein Abo) bekommst du den Urlaubsplaner für bis zu 8 Personen, PDF in A4 bis A0 und als Halbjahre, Kommentare im PDF ohne Fußzeile, mehrere Profile sowie eigene Farben und Legende.'}</p>
+        ${window.AndroidApp && typeof window.AndroidApp.isPro === 'function' ? (pro ? '' : '<div class="btnrow"><button class="btn primary" data-pro="">Pro freischalten</button></div>')
+          : `<div class="btnrow"><button class="btn" id="proTest">${pro ? 'Kostenlose Variante ansehen' : 'Pro wieder einschalten'}</button></div><p class="small muted">Testschalter: Im Browser kann Pro vorerst nur zum Ausprobieren umgeschaltet werden. Bezahlt wird später in der Android-App über Google Play.</p>`}</section>
       <section class="card"><h3>Daten sichern und übertragen</h3>
         <p class="note sm"><b>💾 Deine Einträge liegen nur in diesem Browser auf diesem Gerät.</b> Auf anderen Geräten (Handy, anderer PC, Android-App) ist der Kalender leer, bis du dort deine Daten importierst. Mit „Daten exportieren“ erhältst du eine Datei, die du auf dem anderen Gerät mit „Daten importieren“ einliest. Sie ist zugleich deine Sicherung – exportiere am besten nach größeren Änderungen.</p>
         <p class="small" id="bkInfo">${backupText()}</p>
@@ -657,8 +698,10 @@
       if (!nv && i === 0) { c.value = old; return toast('Der erste Grund darf nicht leer sein.', true); }
       p.reasons[i] = nv; p.persons.forEach(pp => pp.entries.forEach(e => { if (e.reason === old) e.reason = nv || p.reasons[0]; })); commit('Gespeichert.');
     });
-    $('#pNew').onclick = () => { const n = prompt('Name des neuen Profils:', 'Neues Profil'); if (!n) return; const np = newProfile(n); np.bundesland = prof().bundesland; np.holidays = defaultHolidays(np.bundesland); np.holidaysBl = true; data.profiles.push(np); data.activeProfile = np.id; commit('Profil angelegt.'); };
-    $('#pCopy').onclick = () => { const np = JSON.parse(JSON.stringify(p)); np.id = 'p' + Date.now().toString(36); np.name = p.name + ' (Kopie)'; data.profiles.push(np); data.activeProfile = np.id; commit('Profil kopiert.'); };
+    $$('[data-pro]', $('#main')).forEach(b => b.onclick = () => proDialog(b.dataset.pro));
+    if ($('#proTest')) $('#proTest').onclick = () => { setPro(!pro); render(); toast(pro ? 'Kostenlose Variante zum Ausprobieren eingeschaltet.' : 'Pro ist wieder eingeschaltet.'); };
+    $('#pNew').onclick = () => { if (!isPro()) return proDialog('Mehrere Profile'); const n = prompt('Name des neuen Profils:', 'Neues Profil'); if (!n) return; const np = newProfile(n); np.bundesland = prof().bundesland; np.holidays = defaultHolidays(np.bundesland); np.holidaysBl = true; data.profiles.push(np); data.activeProfile = np.id; commit('Profil angelegt.'); };
+    $('#pCopy').onclick = () => { if (!isPro()) return proDialog('Mehrere Profile'); const np = JSON.parse(JSON.stringify(p)); np.id = 'p' + Date.now().toString(36); np.name = p.name + ' (Kopie)'; data.profiles.push(np); data.activeProfile = np.id; commit('Profil kopiert.'); };
     $('#pDel').onclick = () => { if (!confirmBox('Profil „' + p.name + '“ mit allen Einträgen löschen?')) return; const bf = JSON.stringify(data); data.profiles = data.profiles.filter(x => x !== p); data.activeProfile = data.profiles[0].id; commitUndo('Profil gelöscht.', bf); };
     $('#dExp').onclick = exportData;
     $('#dImp').onclick = () => $('#dFile').click();
@@ -747,26 +790,31 @@
     const dlg = $('#dlg');
     $('#dlgTitle').textContent = 'PDF erstellen';
     const sizes = [['a4', 'DIN A4'], ['a3', 'DIN A3'], ['a2', 'DIN A2'], ['a1', 'DIN A1'], ['a0', 'DIN A0']];
+    // Kostenlose Variante: nur A4, ganzes Jahr, ohne Kommentare (mit kleiner Fußzeile)
+    const pro = isPro(), size = pro ? ui.pdfSize : 'a4', layout = pro ? ui.pdfLayout : 'year';
     $('#dlgBody').innerHTML = `
-      <label class="fld"><span>Papiergröße</span><select id="pdfSize">${sizes.map(([k, v]) => `<option value="${k}"${ui.pdfSize === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="fld"><span>Papiergröße</span><select id="pdfSize">${sizes.map(([k, v]) => `<option value="${k}"${size === k ? ' selected' : ''}${!pro && k !== 'a4' ? ' disabled' : ''}>${v}${!pro && k !== 'a4' ? ' (Pro)' : ''}</option>`).join('')}</select></label>
       <label class="fld"><span>Aufteilung</span><select id="pdfLayout">
-        <option value="year"${ui.pdfLayout === 'year' ? ' selected' : ''}>Ganzes Jahr auf 1 Seite (quer)</option>
-        <option value="half"${ui.pdfLayout === 'half' ? ' selected' : ''}>2 Seiten, je ein Halbjahr (hoch) – größere Schrift</option></select></label>
-      <label class="chk"><input type="checkbox" id="pdfNotes"${ui.pdfComments !== false ? ' checked' : ''}><span>Kommentare an Urlaubsbalken und Ferienstreifen (Maus darüber, im Adobe Reader; nicht im Druck)</span></label>
+        <option value="year"${layout === 'year' ? ' selected' : ''}>Ganzes Jahr auf 1 Seite (quer)</option>
+        <option value="half"${layout === 'half' ? ' selected' : ''}${pro ? '' : ' disabled'}>2 Seiten, je ein Halbjahr (hoch) – größere Schrift${pro ? '' : ' (Pro)'}</option></select></label>
+      <label class="chk"><input type="checkbox" id="pdfNotes"${pro && ui.pdfComments !== false ? ' checked' : ''}${pro ? '' : ' disabled'}><span>Kommentare an Urlaubsbalken und Ferienstreifen (Maus darüber, im Adobe Reader; nicht im Druck)${pro ? '' : proTag}</span></label>
+      ${pro ? '' : '<p class="small proHint">🔒 Größere Formate bis A0, Halbjahre mit größerer Schrift und Kommentare gibt es in Pro. Die kostenlose Variante druckt unten eine kleine Fußzeile. <button class="btn sm" data-pro="PDF in A3 bis A0 und als Halbjahre">Mehr erfahren</button></p>'}
       <p class="small" id="pdfHint"></p>`;
+    $$('[data-pro]', $('#dlgBody')).forEach(b => b.onclick = () => proDialog(b.dataset.pro));
     const hint = () => {
       const s = $('#pdfSize').value, l = $('#pdfLayout').value;
-      $('#pdfHint').textContent = s === 'a4' && l === 'year' ? 'Hinweis: Auf A4 wird die Schrift beim ganzen Jahr sehr klein. Für A4 ist „2 Seiten, je ein Halbjahr“ besser lesbar.'
+      $('#pdfHint').textContent = pro && s === 'a4' && l === 'year' ? 'Hinweis: Auf A4 wird die Schrift beim ganzen Jahr sehr klein. Für A4 ist „2 Seiten, je ein Halbjahr“ besser lesbar.'
         : 'Das PDF besteht aus Vektorgrafik und ist in jeder Größe gestochen scharf. Beim Drucken „Tatsächliche Größe“ bzw. „100 %“ wählen.';
     };
     $('#pdfSize').onchange = hint; $('#pdfLayout').onchange = hint; hint();
     $('#dlgFoot').innerHTML = '<span class="sp"></span><button class="btn" id="dlgCancel">Abbrechen</button><button class="btn primary" id="dlgOk">PDF erstellen</button>';
     $('#dlgCancel').onclick = () => dlg.close();
     $('#dlgOk').onclick = () => {
-      ui.pdfSize = $('#pdfSize').value; ui.pdfLayout = $('#pdfLayout').value; ui.pdfComments = $('#pdfNotes').checked; saveUI();
+      if (pro) { ui.pdfSize = $('#pdfSize').value; ui.pdfLayout = $('#pdfLayout').value; ui.pdfComments = $('#pdfNotes').checked; saveUI(); }
+      const o = pro ? { size: ui.pdfSize, layout: ui.pdfLayout, comments: ui.pdfComments !== false } : { size: 'a4', layout: 'year', comments: false, free: true };
       try {
-        const doc = window.KalenderPDF.createPDF(Y, prof(), { size: ui.pdfSize, layout: ui.pdfLayout, comments: ui.pdfComments !== false });
-        const name = 'Jahreskalender_' + data.year + '_' + prof().name.replace(/[^\wäöüÄÖÜß-]+/g, '_') + '_' + ui.pdfSize.toUpperCase() + '.pdf';
+        const doc = window.KalenderPDF.createPDF(Y, prof(), o);
+        const name = 'Jahreskalender_' + data.year + '_' + prof().name.replace(/[^\wäöüÄÖÜß-]+/g, '_') + '_' + o.size.toUpperCase() + '.pdf';
         download(name, doc.output('blob'));
         dlg.close(); toast('PDF erstellt: ' + name);
       } catch (e) { console.error(e); toast('PDF konnte nicht erstellt werden: ' + e.message, true); }
@@ -835,6 +883,10 @@
           <p><b>Bundesland wechseln:</b> Schulferien und gesetzliche Feiertage passen sich an. Hast du Feiertage von Hand an- oder abgewählt, merkt sich die App das je Bundesland – wechselst du zurück, gilt wieder deine Auswahl.</p>
           <p><b>Was im Kalender erscheint:</b> Hier stellst du auch ein, ob Abwesenheitsbalken und Ferienstreifen an freien Tagen unterbrochen werden.</p>
           <p><b>Daten:</b> Unter „Daten exportieren“ siehst du, wann du zuletzt gesichert hast und wie viele Änderungen seitdem dazugekommen sind. Vor „Daten importieren“ und „Alles löschen“ fragt die App, ob sie vorher eine Sicherung speichern soll.</p></details>
+        <details><summary>⭐ Kostenlos und Pro</summary>
+          <p>Die <b>kostenlose Variante</b> enthält den ganzen Kalender mit Feiertagen, Schulferien, Mondphasen und Kalenderwochen, beliebig viele Geburtstage und Termine, den Urlaubsplaner für <b>eine</b> Person und das PDF in A4 (ganzes Jahr, mit kleiner Fußzeile).</p>
+          <p><b>Jahreskalender Pro</b> (einmalig ${PRO_PREIS}, kein Abo) schaltet frei: Urlaubsplaner für bis zu 8 Personen, PDF in A4 bis A0 und als zwei Halbjahre mit größerer Schrift, Kommentare im PDF ohne Fußzeile, mehrere Profile sowie eigene Farben und Legende.</p>
+          <p>Funktionen, die es nur in Pro gibt, sind mit <span class="proTag">Pro</span> gekennzeichnet. Deine Einträge werden in der kostenlosen Variante nie gelöscht oder gesperrt, und beim Freischalten bleibt alles erhalten. Datensicherung (Export und Import) ist immer kostenlos.</p></details>
         <details><summary>📄 PDF</summary>
           <p><b>Ganzes Jahr</b> passt auf eine Seite quer, <b>zwei Halbjahre</b> auf zwei Seiten hoch mit größerer Schrift. Das PDF ist eine Vektorgrafik: Es bleibt auch in DIN A0 gestochen scharf und ist in A4 noch lesbar.</p>
           <p><b>Kommentare:</b> Fährst du im Adobe Reader oder in Chrome mit der Maus über einen Urlaubsbalken oder Ferienstreifen, erscheinen die Details, z. B. „Herbert: Malediven 15 Tage (10 Urlaubstage)“ und der Zeitraum. Beim Ausdruck sind sie unsichtbar.</p></details>
@@ -848,6 +900,7 @@
         <details><summary>Die Schulferien fehlen.</summary><p>Mitgeliefert sind die Ferien bis etwa 2030 (je nachdem, wie weit die Länder sie festgelegt haben). Für spätere Jahre lädt die App sie aus dem Internet, sobald du online bist – oft sind sie aber noch gar nicht veröffentlicht. Über dem Kalender erscheint dann ein Hinweis mit „Jetzt laden“ und „Von Hand eintragen“.</p></details>
         <details><summary>Warum hat der Urlaubsbalken am Wochenende eine Lücke?</summary><p>Weil dort kein Urlaubstag verbraucht wird. So zeigt der Balken genau die gezählten Tage. Wer lieber durchgehende Balken möchte: Einstellungen → „Was im Kalender erscheint“ → Häkchen bei „Abwesenheitsbalken an freien Tagen unterbrechen“ entfernen.</p></details>
         <details><summary>Nach einem Update sieht alles gleich aus.</summary><p>Am PC einmal <b>Strg + F5</b> drücken, am Handy die App schließen und neu öffnen. Die Versionsnummer steht unten in den Einstellungen.</p></details>
+        <details><summary>Was kostet Pro und wie schalte ich es frei?</summary><p>Einmalig ${PRO_PREIS}, kein Abo, keine Werbung. Freigeschaltet wird in der Android-App über Google Play. Im Browser gibt es unter Einstellungen vorerst einen Testschalter, um beide Varianten auszuprobieren. ${go('einstellungen', 'Zu den Einstellungen')}</p></details>
         <details><summary>Kann ich die App installieren?</summary><p>Ja. In Chrome oder Edge oben in der Adresszeile auf „Installieren“ klicken, am Handy im Menü „Zum Startbildschirm hinzufügen“. Für Android gibt es außerdem die App.</p></details>
       </div>
       <p class="small muted">Jahreskalender Web ${APP_VERSION} · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>`;
