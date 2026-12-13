@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.48';
+  const APP_VERSION = '1.0.50';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -94,11 +94,19 @@
   // ---------------------------------------------------------------- Kostenlos / Pro
   // Pro schaltet frei: Urlaubsplaner für mehrere Personen, PDF A3–A0 und Halbjahre mit Kommentaren ohne Fußzeile,
   // mehrere Profile, eigene Farben und Legende. Vorhandene Einträge werden in der kostenlosen Variante nie gelöscht oder gesperrt.
-  // In der Android-App entscheidet später Google Play (AndroidApp.isPro / buyPro), im Browser vorerst ein Testschalter (Standard: Pro).
-  const KEY_PRO = 'jk-pro-v1', PRO_PREIS = '2,99 €';
-  try { const q = new URLSearchParams(location.search).get('pro'); if (q === '0' || q === '1') localStorage.setItem(KEY_PRO, q); } catch (e) { /* ohne Speicher */ }
+  // In der Android-App entscheidet Google Play (AndroidApp.isPro / buyPro). Die Web-Version ist für alle vollständig (Pro).
+  // Nur im Testmodus (geheimer Adresszusatz ?test=herbi, beenden mit ?test=aus) gibt es einen Schalter, um die kostenlose Variante anzusehen.
+  const KEY_PRO = 'jk-pro-v1', KEY_TEST = 'jk-test-v1', PRO_PREIS = '2,99 €';
+  try {
+    const t = new URLSearchParams(location.search).get('test');
+    if (t === 'herbi') localStorage.setItem(KEY_TEST, '1');
+    if (t === 'aus') { localStorage.removeItem(KEY_TEST); localStorage.removeItem(KEY_PRO); }
+  } catch (e) { /* ohne Speicher */ }
+  const testMode = () => { try { return localStorage.getItem(KEY_TEST) === '1'; } catch (e) { return false; } };
+  const inStoreApp = () => !!(window.AndroidApp && typeof window.AndroidApp.isPro === 'function');
   function isPro() {
-    try { if (window.AndroidApp && typeof window.AndroidApp.isPro === 'function') return !!window.AndroidApp.isPro(); } catch (e) { /* weiter mit Browser */ }
+    try { if (inStoreApp()) return !!window.AndroidApp.isPro(); } catch (e) { /* weiter mit Browser */ }
+    if (!testMode()) return true;   // Web-Version: alles frei
     try { return localStorage.getItem(KEY_PRO) !== '0'; } catch (e) { return true; }
   }
   function setPro(on) { try { localStorage.setItem(KEY_PRO, on ? '1' : '0'); } catch (e) { /* ohne Speicher */ } }
@@ -121,6 +129,13 @@
     };
     dlg.showModal();
   }
+  // Freiwillige Unterstützung per PayPal – nur in der Web-Version. In der Android-App (Google Play) ausgeblendet,
+  // weil Google dort keine Hinweise auf andere Zahlungswege als Google Play erlaubt.
+  const SPENDE_URL = 'https://paypal.me/herbikl';
+  const inApp = () => !!window.AndroidApp;
+  const spendeBox = (wo) => inApp() ? '' : `<div class="note spende"><b>☕ Gefällt dir der Jahreskalender?</b>
+    <p>Er ist ohne Werbung und ohne Anmeldung. Wenn du die Weiterentwicklung unterstützen möchtest, freue ich mich über einen kleinen Beitrag per PayPal – ganz freiwillig.</p>
+    <a class="btn primary" href="${SPENDE_URL}" target="_blank" rel="noopener" data-spende="${wo}">Mit PayPal unterstützen</a></div>`;
   // Wird von der Android-App nach erfolgreichem Kauf aufgerufen
   window.proFreigeschaltet = () => { render(); toast('Danke! Jahreskalender Pro ist freigeschaltet.'); };
   const backup = load(KEY_BACKUP) || {};
@@ -212,7 +227,7 @@
   // ---------------------------------------------------------------- Kopf
   function renderHeader() {
     $('#year').textContent = data.year;
-    const br = $('.brand span'); if (br) br.innerHTML = 'Jahreskalender' + (isPro() ? ' <b class="proBadge">Pro</b>' : '');
+    const br = $('.brand span'); if (br) br.innerHTML = 'Jahreskalender' + (isPro() && (inStoreApp() || testMode()) ? ' <b class="proBadge">Pro</b>' : '');
     $('#profileSel').innerHTML = data.profiles.map(p => `<option value="${p.id}"${p.id === data.activeProfile ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
     $$('.tabs > button').forEach(b => { b.classList.toggle('on', b.dataset.tab === ui.tab); if (b.dataset.tab === ui.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('#btnHelp').classList.toggle('on', ui.tab === 'hilfe');
@@ -675,10 +690,11 @@
       <section class="card"><h3>Farben${pro ? '' : proTag}</h3><div class="chks c4">${col}</div>${proHint('Eigene Farben')}</section>
       <section class="card"><h3>Abwesenheitsgründe</h3><p class="small">Der erste Grund wird vom Urlaubsanspruch abgezogen. Umbenennen ändert auch die vorhandenen Einträge.</p>
         <div class="grid4">${p.reasons.map((r, i) => `<input data-reason="${i}" value="${esc(r)}">`).join('')}</div></section>
-      <section class="card"><h3>${pro ? '⭐ Jahreskalender Pro' : 'Jahreskalender – kostenlose Variante'}</h3>
+      ${!inStoreApp() && !testMode() ? '' : `<section class="card"><h3>${pro ? '⭐ Jahreskalender Pro' : 'Jahreskalender – kostenlose Variante'}</h3>
         <p class="small">${pro ? 'Alle Funktionen sind freigeschaltet.' : 'Mit <b>Pro</b> (einmalig ' + PRO_PREIS + ', kein Abo) bekommst du den Urlaubsplaner für bis zu 8 Personen, PDF in A4 bis A0 und als Halbjahre, Kommentare im PDF ohne Fußzeile, mehrere Profile sowie eigene Farben und Legende.'}</p>
-        ${window.AndroidApp && typeof window.AndroidApp.isPro === 'function' ? (pro ? '' : '<div class="btnrow"><button class="btn primary" data-pro="">Pro freischalten</button></div>')
-          : `<div class="btnrow"><button class="btn" id="proTest">${pro ? 'Kostenlose Variante ansehen' : 'Pro wieder einschalten'}</button></div><p class="small muted">Testschalter: Im Browser kann Pro vorerst nur zum Ausprobieren umgeschaltet werden. Bezahlt wird später in der Android-App über Google Play.</p>`}</section>
+        ${inStoreApp() ? (pro ? '' : '<div class="btnrow"><button class="btn primary" data-pro="">Pro freischalten</button></div>')
+          : `<div class="btnrow"><button class="btn" id="proTest">${pro ? 'Kostenlose Variante ansehen' : 'Pro wieder einschalten'}</button></div><p class="small muted">🔧 Testmodus (nur in diesem Browser): Andere Besucher sehen diese Karte nicht, für sie ist die Web-Version immer vollständig. Testmodus beenden: Seite mit <b>?test=aus</b> aufrufen.</p>`}</section>`}
+      ${spendeBox('einstellungen')}
       <section class="card"><h3>Daten sichern und übertragen</h3>
         <p class="note sm"><b>💾 Deine Einträge liegen nur in diesem Browser auf diesem Gerät.</b> Auf anderen Geräten (Handy, anderer PC, Android-App) ist der Kalender leer, bis du dort deine Daten importierst. Mit „Daten exportieren“ erhältst du eine Datei, die du auf dem anderen Gerät mit „Daten importieren“ einliest. Sie ist zugleich deine Sicherung – exportiere am besten nach größeren Änderungen.</p>
         <p class="small" id="bkInfo">${backupText()}</p>
@@ -884,6 +900,7 @@
           <p><b>Was im Kalender erscheint:</b> Hier stellst du auch ein, ob Abwesenheitsbalken und Ferienstreifen an freien Tagen unterbrochen werden.</p>
           <p><b>Daten:</b> Unter „Daten exportieren“ siehst du, wann du zuletzt gesichert hast und wie viele Änderungen seitdem dazugekommen sind. Vor „Daten importieren“ und „Alles löschen“ fragt die App, ob sie vorher eine Sicherung speichern soll.</p></details>
         <details><summary>⭐ Kostenlos und Pro</summary>
+          ${inStoreApp() ? '' : '<p><b>In dieser Web-Version sind alle Funktionen kostenlos freigeschaltet.</b> Die Unterscheidung gilt für die Android-App aus dem Google Play Store:</p>'}
           <p>Die <b>kostenlose Variante</b> enthält den ganzen Kalender mit Feiertagen, Schulferien, Mondphasen und Kalenderwochen, beliebig viele Geburtstage und Termine, den Urlaubsplaner für <b>eine</b> Person und das PDF in A4 (ganzes Jahr, mit kleiner Fußzeile).</p>
           <p><b>Jahreskalender Pro</b> (einmalig ${PRO_PREIS}, kein Abo) schaltet frei: Urlaubsplaner für bis zu 8 Personen, PDF in A4 bis A0 und als zwei Halbjahre mit größerer Schrift, Kommentare im PDF ohne Fußzeile, mehrere Profile sowie eigene Farben und Legende.</p>
           <p>Funktionen, die es nur in Pro gibt, sind mit <span class="proTag">Pro</span> gekennzeichnet. Deine Einträge werden in der kostenlosen Variante nie gelöscht oder gesperrt, und beim Freischalten bleibt alles erhalten. Datensicherung (Export und Import) ist immer kostenlos.</p></details>
@@ -900,9 +917,10 @@
         <details><summary>Die Schulferien fehlen.</summary><p>Mitgeliefert sind die Ferien bis etwa 2030 (je nachdem, wie weit die Länder sie festgelegt haben). Für spätere Jahre lädt die App sie aus dem Internet, sobald du online bist – oft sind sie aber noch gar nicht veröffentlicht. Über dem Kalender erscheint dann ein Hinweis mit „Jetzt laden“ und „Von Hand eintragen“.</p></details>
         <details><summary>Warum hat der Urlaubsbalken am Wochenende eine Lücke?</summary><p>Weil dort kein Urlaubstag verbraucht wird. So zeigt der Balken genau die gezählten Tage. Wer lieber durchgehende Balken möchte: Einstellungen → „Was im Kalender erscheint“ → Häkchen bei „Abwesenheitsbalken an freien Tagen unterbrechen“ entfernen.</p></details>
         <details><summary>Nach einem Update sieht alles gleich aus.</summary><p>Am PC einmal <b>Strg + F5</b> drücken, am Handy die App schließen und neu öffnen. Die Versionsnummer steht unten in den Einstellungen.</p></details>
-        <details><summary>Was kostet Pro und wie schalte ich es frei?</summary><p>Einmalig ${PRO_PREIS}, kein Abo, keine Werbung. Freigeschaltet wird in der Android-App über Google Play. Im Browser gibt es unter Einstellungen vorerst einen Testschalter, um beide Varianten auszuprobieren. ${go('einstellungen', 'Zu den Einstellungen')}</p></details>
+        <details><summary>Was kostet Pro und wie schalte ich es frei?</summary><p>Einmalig ${PRO_PREIS}, kein Abo, keine Werbung. Freigeschaltet wird in der Android-App über Google Play. In der Web-Version ist alles kostenlos – wer mag, kann die Entwicklung dort freiwillig per PayPal unterstützen.</p></details>
         <details><summary>Kann ich die App installieren?</summary><p>Ja. In Chrome oder Edge oben in der Adresszeile auf „Installieren“ klicken, am Handy im Menü „Zum Startbildschirm hinzufügen“. Für Android gibt es außerdem die App.</p></details>
       </div>
+      ${spendeBox('handbuch')}
       <p class="small muted">Jahreskalender Web ${APP_VERSION} · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>`;
     $$('[data-go]', $('#main')).forEach(b => b.onclick = () => { ui.tab = b.dataset.go; if (b.dataset.sub) ui.sub = b.dataset.sub; saveUI(); render(); window.scrollTo(0, 0); });
     $('#hPdf').onclick = openPdfDialog;
