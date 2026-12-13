@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.46';
+  const APP_VERSION = '1.0.47';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -779,10 +779,10 @@
   const FEATURES = [
     ['📄', 'PDF von A4 bis A0', 'Gestochen scharf in jeder Größe – ganzes Jahr auf einer Seite oder zwei Halbjahre mit größerer Schrift.'],
     ['🏖️', 'Urlaubsplaner', 'Bis zu 8 Personen mit farbigen Balken. Urlaubstage werden nur an Arbeitstagen gezählt, Rest wird angezeigt.'],
-    ['🎒', 'Schulferien automatisch', 'Für alle 16 Bundesländer, werden selbst aus dem Internet nachgeladen.'],
+    ['🎒', 'Schulferien automatisch', 'Für alle 16 Bundesländer mitgeliefert und geprüft; fehlende Jahre werden aus dem Internet nachgeladen.'],
     ['🎉', 'Feiertage je Bundesland', 'Gesetzliche Feiertage werden passend zum Bundesland als frei markiert, dazu Fest- und Gedenktage.'],
     ['🎂', 'Geburtstage mit Alter', 'Das Alter wird jedes Jahr automatisch ausgerechnet und hinter den Namen geschrieben.'],
-    ['💬', 'Kommentare im PDF', 'Maus über einen Urlaubsbalken oder Ferienstreifen: Name, Anlass, Anzahl Tage und Zeitraum erscheinen.'],
+    ['💬', 'Kommentare im PDF', 'Maus über einen Urlaubsbalken oder Ferienstreifen: Name, Anlass, Anzahl Tage, Urlaubstage und Zeitraum erscheinen.'],
     ['🌙', 'Mond, Jahreszeiten, KW', 'Mondphasen, Jahreszeitenbeginn mit Uhrzeit, Sommerzeit und Kalenderwochen – alles berechnet.'],
     ['👥', 'Mehrere Profile', 'Z. B. ein privater und ein öffentlicher Kalender mit eigenen Einträgen und Einstellungen.'],
     ['📴', 'Funktioniert offline', 'Einmal geöffnet, läuft die App auch ohne Internet. Deine Daten bleiben auf deinem Gerät.']
@@ -811,32 +811,42 @@
       <h3 class="hTitle">Die Bereiche der App</h3>
       <div class="hsec">
         <details open><summary>📅 Kalender</summary>
-          <p>Zeigt das ganze Jahr (12 Spalten) oder einen Monat – am Handy ist die Monatsansicht praktischer. Mit ‹ und › oben wechselst du das Jahr, „📍 Heute“ springt zum heutigen Tag. Am PC findest du rechts in der Reiterzeile die Umschaltung Jahr/Monat und die Zahl der Arbeits- und freien Tage.</p>
-          <p><b>Auf einen Tag tippen</b> zeigt alle Einträge des Tages. Dort kannst du direkt einen Termin, Geburtstag oder eine Abwesenheit für diesen Tag anlegen.</p>
+          <p>Zeigt das ganze Jahr (12 Spalten) oder einen Monat – am Handy ist die Monatsansicht praktischer. <b>Beim Start</b> öffnet die App immer den Kalender im aktuellen Jahr und Monat und markiert den heutigen Tag; Jahres- oder Monatsansicht bleibt, wie du sie zuletzt gewählt hast.</p>
+          <p>Mit ‹ und › oben wechselst du das Jahr, „📍 Heute“ springt zum heutigen Tag. Am PC findest du rechts in der Reiterzeile die Umschaltung Jahr/Monat und die Zahl der Arbeits- und freien Tage. Der geöffnete Bereich (Kalender, Eingaben, Einstellungen) ist blau hinterlegt.</p>
+          <p>In der Jahresansicht bleiben <b>Überschrift und Monatsnamen beim Scrollen oben stehen</b>. Ist das Fenster schmal, kannst du den Kalender seitlich schieben – die Monatsnamen wandern mit.</p>
+          <p><b>Auf einen Tag tippen</b> zeigt alle Einträge des Tages. Dort kannst du direkt einen Termin, Geburtstag oder eine Abwesenheit für diesen Tag anlegen. Bei Abwesenheiten steht dort auch, wie viele Tage jemand insgesamt weg ist, wie viele Urlaubs- bzw. Arbeitstage das sind und beim Urlaub der Resturlaub.</p>
           <p>Farben: <span class="sw" style="background:var(--sat)"></span> Samstag/freier Wochentag, <span class="sw" style="background:var(--sun)"></span> Sonntag, <span class="sw" style="background:var(--hol)"></span> freier Feiertag, <span class="sw" style="background:var(--fer)"></span> grüner Streifen am rechten Rand = Schulferien, farbige Balken = Abwesenheiten. Ein * vor dem Feiertag bedeutet arbeitsfrei.</p>
+          <p>Die <b>Abwesenheitsbalken setzen an arbeitsfreien Tagen aus</b> (Wochenende, freier Feiertag) – so siehst du genau die Tage, die vom Urlaub abgehen. Die Ferienstreifen laufen durch. Beides lässt sich unter Einstellungen → „Was im Kalender erscheint“ umstellen.</p>
+          <p>Fehlen für das angezeigte Jahr die Schulferien, erscheint über dem Kalender ein Hinweis mit „Jetzt laden“ und „Von Hand eintragen“.</p>
           <p>Passt ein Eintrag nicht in die Zelle, wird die Schrift automatisch kleiner.</p></details>
         <details><summary>🏖️ Urlaub</summary>
-          <p>Unter <b>Eingaben → Abwesenheit</b> steht je Person die Übersicht: Urlaubsanspruch, genommene Tage, Resturlaub und alle Abwesenheiten mit der Zahl der Tage. Gezählt werden nur Arbeitstage – Wochenenden und freie Feiertage nicht. Mit „Drucken“ bekommst du die Übersicht auf Papier.</p>
+          <p>Unter <b>Eingaben → Abwesenheit</b> steht je Person die Übersicht: Urlaubsanspruch, genommene Tage, Resturlaub und alle Abwesenheiten mit der Zahl der Tage. Gezählt werden nur Arbeitstage – Wochenenden und freie Feiertage nicht. Mit „Drucken“ bekommst du die Übersicht auf Papier, mit Überschrift (Jahr und Profil).</p>
+          <p>Tippst du im Kalender auf einen Urlaubstag, steht dort z. B. „15 Tage weg · davon 10 Urlaubstage · Resturlaub 2027: 5 von 30“. Gezählt wird der ganze Zeitraum, auch über den Jahreswechsel.</p>
           <p>Unten im Kalender steht hinter jedem Namen z. B. „16/30“ = 16 von 30 Urlaubstagen genommen.</p></details>
         <details><summary>✏️ Eingaben</summary>
           <p><b>Geburtstage:</b> Name und Geburtsdatum mit Jahr – das Alter wird jedes Jahr neu berechnet. Mit „Kurzname“ legst du fest, was im Kalender steht.</p>
           <p><b>Termine:</b> einmalig oder jährlich, auch über mehrere Tage (z. B. „Ramadan“ oder eine Messe). Die Art „freier Tag“ macht z. B. Brückentage arbeitsfrei, „Arbeitstag“ das Gegenteil.</p>
           <p><b>Abwesenheit:</b> Personen mit Farbe und Urlaubsanspruch anlegen, dann Zeiträume mit Grund (Urlaub, Gleittage, Sonderurlaub, Krank) und optional einem Kommentar wie „Dubai“ eintragen.</p>
-          <p><b>Schulferien:</b> werden automatisch geladen. Hier kannst du sie für ein Bundesland neu laden oder prüfen.</p>
-          <p>Sortieren kannst du nach Datum (Jahr, Monat, Tag), nach Tag im Jahr oder nach Name.</p></details>
+          <p><b>Schulferien:</b> sind für alle Bundesländer mitgeliefert und werden für fehlende Jahre automatisch aus dem Internet geladen. Hier kannst du sie prüfen, nachladen oder von Hand ändern.</p>
+          <p>Sortieren kannst du nach Datum (Jahr, Monat, Tag), nach Tag im Jahr oder nach Name. Das Suchfeld filtert die Liste („3 von 12 Einträgen“).</p>
+          <p>Im Eingabefenster speichert <b>Enter</b> den Eintrag. Gelöschtes lässt sich einige Sekunden lang mit „Rückgängig“ zurückholen.</p></details>
         <details><summary>⚙️ Einstellungen</summary>
-          <p>Bundesland, welche Feiertage frei sind, was im Kalender erscheint, Arbeitstage, Farben, Überschrift und Legende. Außerdem Profile anlegen und deine Daten sichern.</p></details>
+          <p>Bundesland, welche Feiertage frei sind, was im Kalender erscheint, Arbeitstage, Farben, Überschrift und Legende. Außerdem Profile anlegen und deine Daten sichern.</p>
+          <p><b>Bundesland wechseln:</b> Schulferien und gesetzliche Feiertage passen sich an. Hast du Feiertage von Hand an- oder abgewählt, merkt sich die App das je Bundesland – wechselst du zurück, gilt wieder deine Auswahl.</p>
+          <p><b>Was im Kalender erscheint:</b> Hier stellst du auch ein, ob Abwesenheitsbalken und Ferienstreifen an freien Tagen unterbrochen werden.</p>
+          <p><b>Daten:</b> Unter „Daten exportieren“ siehst du, wann du zuletzt gesichert hast und wie viele Änderungen seitdem dazugekommen sind. Vor „Daten importieren“ und „Alles löschen“ fragt die App, ob sie vorher eine Sicherung speichern soll.</p></details>
         <details><summary>📄 PDF</summary>
           <p><b>Ganzes Jahr</b> passt auf eine Seite quer, <b>zwei Halbjahre</b> auf zwei Seiten hoch mit größerer Schrift. Das PDF ist eine Vektorgrafik: Es bleibt auch in DIN A0 gestochen scharf und ist in A4 noch lesbar.</p>
-          <p><b>Kommentare:</b> Fährst du im Adobe Reader oder in Chrome mit der Maus über einen Urlaubsbalken oder Ferienstreifen, erscheinen die Details. Beim Ausdruck sind sie unsichtbar.</p></details>
+          <p><b>Kommentare:</b> Fährst du im Adobe Reader oder in Chrome mit der Maus über einen Urlaubsbalken oder Ferienstreifen, erscheinen die Details, z. B. „Herbert: Malediven 15 Tage (10 Urlaubstage)“ und der Zeitraum. Beim Ausdruck sind sie unsichtbar.</p></details>
       </div>
 
       <h3 class="hTitle">Häufige Fragen</h3>
       <div class="hsec">
         <details><summary>Wo sind meine Daten gespeichert?</summary><p>Nur in diesem Browser auf diesem Gerät. Niemand sonst sieht sie – auch nicht, wenn du den Link weitergibst. Andere bekommen einen leeren Kalender.</p></details>
-        <details><summary>Wie sichere ich meine Daten?</summary><p>Unter Einstellungen → „Daten exportieren“. Du erhältst eine Datei, die du aufbewahren solltest. <b>Wichtig:</b> Wenn du die Browserdaten löschst, sind die Einträge sonst weg. ${go('einstellungen', 'Zur Sicherung')}</p></details>
+        <details><summary>Wie sichere ich meine Daten?</summary><p>Unter Einstellungen → „Daten exportieren“. Du erhältst eine Datei, die du aufbewahren solltest. Dort steht auch, wann du zuletzt gesichert hast. Liegt die letzte Sicherung über 30 Tage zurück und hast du seitdem etwas geändert, erinnert dich die App über dem Kalender. <b>Wichtig:</b> Wenn du die Browserdaten löschst, sind die Einträge sonst weg. ${go('einstellungen', 'Zur Sicherung')}</p></details>
         <details><summary>Wie bekomme ich meine Daten aufs Handy oder einen anderen PC?</summary><p>Am alten Gerät exportieren, die Datei aufs neue Gerät bringen (z. B. per E-Mail) und dort unter Einstellungen → „Daten importieren“ einlesen.</p></details>
-        <details><summary>Die Schulferien fehlen.</summary><p>Sie werden aus dem Internet geladen, sobald du online bist. Für weit entfernte Jahre sind sie oft noch nicht veröffentlicht. Unter Eingaben → Schulferien kannst du sie neu laden.</p></details>
+        <details><summary>Die Schulferien fehlen.</summary><p>Mitgeliefert sind die Ferien bis etwa 2030 (je nachdem, wie weit die Länder sie festgelegt haben). Für spätere Jahre lädt die App sie aus dem Internet, sobald du online bist – oft sind sie aber noch gar nicht veröffentlicht. Über dem Kalender erscheint dann ein Hinweis mit „Jetzt laden“ und „Von Hand eintragen“.</p></details>
+        <details><summary>Warum hat der Urlaubsbalken am Wochenende eine Lücke?</summary><p>Weil dort kein Urlaubstag verbraucht wird. So zeigt der Balken genau die gezählten Tage. Wer lieber durchgehende Balken möchte: Einstellungen → „Was im Kalender erscheint“ → Häkchen bei „Abwesenheitsbalken an freien Tagen unterbrechen“ entfernen.</p></details>
         <details><summary>Nach einem Update sieht alles gleich aus.</summary><p>Am PC einmal <b>Strg + F5</b> drücken, am Handy die App schließen und neu öffnen. Die Versionsnummer steht unten in den Einstellungen.</p></details>
         <details><summary>Kann ich die App installieren?</summary><p>Ja. In Chrome oder Edge oben in der Adresszeile auf „Installieren“ klicken, am Handy im Menü „Zum Startbildschirm hinzufügen“. Für Android gibt es außerdem die App.</p></details>
       </div>
