@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.50';
+  const APP_VERSION = '1.0.51';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -15,7 +15,7 @@
   const DEFAULT_COLORS = { sat: '#d6e4f5', sun: '#8eb4e3', holiday: '#e6b8b7', ferien: '#92d899' };
   const SHOW_LABELS = { feiertage: 'Fest-, Feier- und Gedenktage', ferien: 'Schulferien', geburtstage: 'Geburtstage', jahreszeiten: 'Jahreszeiten, Sommerzeit',
     kw: 'Kalenderwochen', mond: 'Mondphasen', termine: 'Termine', abwesenheit: 'Abwesenheit (Urlaub, krank …)',
-    absLuecke: 'Abwesenheitsbalken an freien Tagen unterbrechen', ferLuecke: 'Ferienstreifen an freien Tagen unterbrechen' };
+    absLuecke: 'Abwesenheitsbalken an freien Tagen unterbrechen', ferLuecke: 'Ferienbalken an freien Tagen unterbrechen' };
 
   // ---------------------------------------------------------------- Daten
   // Feiertags-Voreinstellung: bundesweite Feiertage plus die gesetzlichen des Bundeslandes
@@ -813,7 +813,7 @@
       <label class="fld"><span>Aufteilung</span><select id="pdfLayout">
         <option value="year"${layout === 'year' ? ' selected' : ''}>Ganzes Jahr auf 1 Seite (quer)</option>
         <option value="half"${layout === 'half' ? ' selected' : ''}${pro ? '' : ' disabled'}>2 Seiten, je ein Halbjahr (hoch) – größere Schrift${pro ? '' : ' (Pro)'}</option></select></label>
-      <label class="chk"><input type="checkbox" id="pdfNotes"${pro && ui.pdfComments !== false ? ' checked' : ''}${pro ? '' : ' disabled'}><span>Kommentare an Urlaubsbalken und Ferienstreifen (Maus darüber, im Adobe Reader; nicht im Druck)${pro ? '' : proTag}</span></label>
+      <label class="chk"><input type="checkbox" id="pdfNotes"${pro && ui.pdfComments !== false ? ' checked' : ''}${pro ? '' : ' disabled'}><span>Kommentare an Abwesenheits- und Ferienbalken (Maus darüber, im Adobe Reader; nicht im Druck)${pro ? '' : proTag}</span></label>
       ${pro ? '' : '<p class="small proHint">🔒 Größere Formate bis A0, Halbjahre mit größerer Schrift und Kommentare gibt es in Pro. Die kostenlose Variante druckt unten eine kleine Fußzeile. <button class="btn sm" data-pro="PDF in A3 bis A0 und als Halbjahre">Mehr erfahren</button></p>'}
       <p class="small" id="pdfHint"></p>`;
     $$('[data-pro]', $('#dlgBody')).forEach(b => b.onclick = () => proDialog(b.dataset.pro));
@@ -846,7 +846,7 @@
     ['🎒', 'Schulferien automatisch', 'Für alle 16 Bundesländer mitgeliefert und geprüft; fehlende Jahre werden aus dem Internet nachgeladen.'],
     ['🎉', 'Feiertage je Bundesland', 'Gesetzliche Feiertage werden passend zum Bundesland als frei markiert, dazu Fest- und Gedenktage.'],
     ['🎂', 'Geburtstage mit Alter', 'Das Alter wird jedes Jahr automatisch ausgerechnet und hinter den Namen geschrieben.'],
-    ['💬', 'Kommentare im PDF', 'Maus über einen Urlaubsbalken oder Ferienstreifen: Name, Anlass, Anzahl Tage, Urlaubstage und Zeitraum erscheinen.'],
+    ['💬', 'Kommentare im PDF', 'Maus über einen Abwesenheits- oder Ferienbalken: Name, Anlass, Anzahl Tage, Urlaubstage und Zeitraum erscheinen.'],
     ['🌙', 'Mond, Jahreszeiten, KW', 'Mondphasen, Jahreszeitenbeginn mit Uhrzeit, Sommerzeit und Kalenderwochen – alles berechnet.'],
     ['👥', 'Mehrere Profile', 'Z. B. ein privater und ein öffentlicher Kalender mit eigenen Einträgen und Einstellungen.'],
     ['📴', 'Funktioniert offline', 'Einmal geöffnet, läuft die App auch ohne Internet. Deine Daten bleiben auf deinem Gerät.']
@@ -879,8 +879,8 @@
           <p>Mit ‹ und › oben wechselst du das Jahr, „📍 Heute“ springt zum heutigen Tag. Am PC findest du rechts in der Reiterzeile die Umschaltung Jahr/Monat und die Zahl der Arbeits- und freien Tage. Der geöffnete Bereich (Kalender, Eingaben, Einstellungen) ist blau hinterlegt.</p>
           <p>In der Jahresansicht bleiben <b>Überschrift und Monatsnamen beim Scrollen oben stehen</b>. Ist das Fenster schmal, kannst du den Kalender seitlich schieben – die Monatsnamen wandern mit.</p>
           <p><b>Auf einen Tag tippen</b> zeigt alle Einträge des Tages. Dort kannst du direkt einen Termin, Geburtstag oder eine Abwesenheit für diesen Tag anlegen. Bei Abwesenheiten steht dort auch, wie viele Tage jemand insgesamt weg ist, wie viele Urlaubs- bzw. Arbeitstage das sind und beim Urlaub der Resturlaub.</p>
-          <p>Farben: <span class="sw" style="background:var(--sat)"></span> Samstag/freier Wochentag, <span class="sw" style="background:var(--sun)"></span> Sonntag, <span class="sw" style="background:var(--hol)"></span> freier Feiertag, <span class="sw" style="background:var(--fer)"></span> grüner Streifen am rechten Rand = Schulferien, farbige Balken = Abwesenheiten. Ein * vor dem Feiertag bedeutet arbeitsfrei.</p>
-          <p>Die <b>Abwesenheitsbalken setzen an arbeitsfreien Tagen aus</b> (Wochenende, freier Feiertag) – so siehst du genau die Tage, die vom Urlaub abgehen. Die Ferienstreifen laufen durch. Beides lässt sich unter Einstellungen → „Was im Kalender erscheint“ umstellen.</p>
+          <p>Farben: <span class="sw" style="background:var(--sat)"></span> Samstag/freier Wochentag, <span class="sw" style="background:var(--sun)"></span> Sonntag, <span class="sw" style="background:var(--hol)"></span> freier Feiertag, <span class="sw" style="background:var(--fer)"></span> grüner Ferienbalken am rechten Rand = Schulferien, farbige Abwesenheitsbalken = Urlaub, Krankheit usw.. Ein * vor dem Feiertag bedeutet arbeitsfrei.</p>
+          <p>Die <b>Abwesenheitsbalken setzen an arbeitsfreien Tagen aus</b> (Wochenende, freier Feiertag) – so siehst du genau die Tage, die vom Urlaub abgehen. Die Ferienbalken laufen durch. Beides lässt sich unter Einstellungen → „Was im Kalender erscheint“ umstellen.</p>
           <p>Fehlen für das angezeigte Jahr die Schulferien, erscheint über dem Kalender ein Hinweis mit „Jetzt laden“ und „Von Hand eintragen“.</p>
           <p>Passt ein Eintrag nicht in die Zelle, wird die Schrift automatisch kleiner.</p></details>
         <details><summary>🏖️ Urlaub</summary>
@@ -897,7 +897,7 @@
         <details><summary>⚙️ Einstellungen</summary>
           <p>Bundesland, welche Feiertage frei sind, was im Kalender erscheint, Arbeitstage, Farben, Überschrift und Legende. Außerdem Profile anlegen und deine Daten sichern.</p>
           <p><b>Bundesland wechseln:</b> Schulferien und gesetzliche Feiertage passen sich an. Hast du Feiertage von Hand an- oder abgewählt, merkt sich die App das je Bundesland – wechselst du zurück, gilt wieder deine Auswahl.</p>
-          <p><b>Was im Kalender erscheint:</b> Hier stellst du auch ein, ob Abwesenheitsbalken und Ferienstreifen an freien Tagen unterbrochen werden.</p>
+          <p><b>Was im Kalender erscheint:</b> Hier stellst du auch ein, ob Abwesenheits- und Ferienbalken an freien Tagen unterbrochen werden.</p>
           <p><b>Daten:</b> Unter „Daten exportieren“ siehst du, wann du zuletzt gesichert hast und wie viele Änderungen seitdem dazugekommen sind. Vor „Daten importieren“ und „Alles löschen“ fragt die App, ob sie vorher eine Sicherung speichern soll.</p></details>
         <details><summary>⭐ Kostenlos und Pro</summary>
           ${inStoreApp() ? '' : '<p><b>In dieser Web-Version sind alle Funktionen kostenlos freigeschaltet.</b> Die Unterscheidung gilt für die Android-App aus dem Google Play Store:</p>'}
@@ -906,7 +906,7 @@
           <p>Funktionen, die es nur in Pro gibt, sind mit <span class="proTag">Pro</span> gekennzeichnet. Deine Einträge werden in der kostenlosen Variante nie gelöscht oder gesperrt, und beim Freischalten bleibt alles erhalten. Datensicherung (Export und Import) ist immer kostenlos.</p></details>
         <details><summary>📄 PDF</summary>
           <p><b>Ganzes Jahr</b> passt auf eine Seite quer, <b>zwei Halbjahre</b> auf zwei Seiten hoch mit größerer Schrift. Das PDF ist eine Vektorgrafik: Es bleibt auch in DIN A0 gestochen scharf und ist in A4 noch lesbar.</p>
-          <p><b>Kommentare:</b> Fährst du im Adobe Reader oder in Chrome mit der Maus über einen Urlaubsbalken oder Ferienstreifen, erscheinen die Details, z. B. „Herbert: Malediven 15 Tage (10 Urlaubstage)“ und der Zeitraum. Beim Ausdruck sind sie unsichtbar.</p></details>
+          <p><b>Kommentare:</b> Fährst du im Adobe Reader oder in Chrome mit der Maus über einen Abwesenheits- oder Ferienbalken, erscheinen die Details, z. B. „Herbert: Malediven 15 Tage (10 Urlaubstage)“ und der Zeitraum. Beim Ausdruck sind sie unsichtbar.</p></details>
       </div>
 
       <h3 class="hTitle">Häufige Fragen</h3>
@@ -915,7 +915,7 @@
         <details><summary>Wie sichere ich meine Daten?</summary><p>Unter Einstellungen → „Daten exportieren“. Du erhältst eine Datei, die du aufbewahren solltest. Dort steht auch, wann du zuletzt gesichert hast. Liegt die letzte Sicherung über 30 Tage zurück und hast du seitdem etwas geändert, erinnert dich die App über dem Kalender. <b>Wichtig:</b> Wenn du die Browserdaten löschst, sind die Einträge sonst weg. ${go('einstellungen', 'Zur Sicherung')}</p></details>
         <details><summary>Wie bekomme ich meine Daten aufs Handy oder einen anderen PC?</summary><p>Am alten Gerät exportieren, die Datei aufs neue Gerät bringen (z. B. per E-Mail) und dort unter Einstellungen → „Daten importieren“ einlesen.</p></details>
         <details><summary>Die Schulferien fehlen.</summary><p>Mitgeliefert sind die Ferien bis etwa 2030 (je nachdem, wie weit die Länder sie festgelegt haben). Für spätere Jahre lädt die App sie aus dem Internet, sobald du online bist – oft sind sie aber noch gar nicht veröffentlicht. Über dem Kalender erscheint dann ein Hinweis mit „Jetzt laden“ und „Von Hand eintragen“.</p></details>
-        <details><summary>Warum hat der Urlaubsbalken am Wochenende eine Lücke?</summary><p>Weil dort kein Urlaubstag verbraucht wird. So zeigt der Balken genau die gezählten Tage. Wer lieber durchgehende Balken möchte: Einstellungen → „Was im Kalender erscheint“ → Häkchen bei „Abwesenheitsbalken an freien Tagen unterbrechen“ entfernen.</p></details>
+        <details><summary>Warum hat der Abwesenheitsbalken am Wochenende eine Lücke?</summary><p>Weil dort kein Urlaubstag verbraucht wird. So zeigt der Balken genau die gezählten Tage. Wer lieber durchgehende Balken möchte: Einstellungen → „Was im Kalender erscheint“ → Häkchen bei „Abwesenheitsbalken an freien Tagen unterbrechen“ entfernen.</p></details>
         <details><summary>Nach einem Update sieht alles gleich aus.</summary><p>Am PC einmal <b>Strg + F5</b> drücken, am Handy die App schließen und neu öffnen. Die Versionsnummer steht unten in den Einstellungen.</p></details>
         <details><summary>Was kostet Pro und wie schalte ich es frei?</summary><p>Einmalig ${PRO_PREIS}, kein Abo, keine Werbung. Freigeschaltet wird in der Android-App über Google Play. In der Web-Version ist alles kostenlos – wer mag, kann die Entwicklung dort freiwillig per PayPal unterstützen.</p></details>
         <details><summary>Kann ich die App installieren?</summary><p>Ja. In Chrome oder Edge oben in der Adresszeile auf „Installieren“ klicken, am Handy im Menü „Zum Startbildschirm hinzufügen“. Für Android gibt es außerdem die App.</p></details>
