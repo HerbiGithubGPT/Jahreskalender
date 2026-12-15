@@ -16,7 +16,11 @@
 </script>
 <script>
   // Anonyme Besucherzählung (GoatCounter, ohne Cookies). Nur die Web-Version auf github.io, nicht die Android-App.
+  // Installierte App (Microsoft Store bzw. „installierte“ Web-App) wird getrennt gezählt: …/Jahreskalender/app
   if (!window.AndroidApp && /github\.io$/.test(location.hostname)) {
+    var isApp = /^app-info:/.test(document.referrer) ||
+      ['standalone', 'window-controls-overlay', 'minimal-ui'].some(function (m) { return window.matchMedia('(display-mode: ' + m + ')').matches; });
+    window.goatcounter = { path: function (p) { p = p.split('?')[0].replace(/index\.html$/, ''); return isApp ? p.replace(/\/?$/, '/') + 'app' : p; } };
     var gc = document.createElement('script'); gc.async = true; gc.src = 'https://gc.zgo.at/count.js';
     gc.setAttribute('data-goatcounter', 'https://herbig.goatcounter.com/count'); document.head.appendChild(gc);
   }
