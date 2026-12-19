@@ -86,6 +86,66 @@
   }
   const rad = x => x * Math.PI / 180;
 
+  // ---------------------------------------------------------------- Sonnenauf- und -untergang
+  // Orte für die Sonnenzeiten: Landeshauptstädte (Standard je Bundesland) und weitere große Städte
+  const SONNE_HAUPTSTADT = { BW: 'Stuttgart', BY: 'München', BE: 'Berlin', BB: 'Potsdam', HB: 'Bremen', HH: 'Hamburg', HE: 'Wiesbaden',
+    MV: 'Schwerin', NI: 'Hannover', NW: 'Düsseldorf', RP: 'Mainz', SL: 'Saarbrücken', SN: 'Dresden', ST: 'Magdeburg', SH: 'Kiel', TH: 'Erfurt' };
+  const SONNE_ORTE = {
+    'Aachen': [50.776, 6.084], 'Augsburg': [48.371, 10.898], 'Berlin': [52.520, 13.405], 'Bielefeld': [52.021, 8.535],
+    'Bochum': [51.482, 7.216], 'Bonn': [50.737, 7.098], 'Braunschweig': [52.269, 10.521], 'Bremen': [53.079, 8.802],
+    'Chemnitz': [50.828, 12.921], 'Cottbus': [51.756, 14.333], 'Darmstadt': [49.873, 8.651], 'Dortmund': [51.514, 7.466],
+    'Dresden': [51.050, 13.738], 'Duisburg': [51.435, 6.763], 'Düsseldorf': [51.227, 6.773], 'Erfurt': [50.978, 11.029],
+    'Essen': [51.456, 7.012], 'Flensburg': [54.794, 9.437], 'Frankfurt am Main': [50.110, 8.682], 'Freiburg im Breisgau': [47.999, 7.842],
+    'Gelsenkirchen': [51.518, 7.086], 'Göttingen': [51.541, 9.916], 'Hagen': [51.367, 7.463], 'Halle (Saale)': [51.483, 11.970],
+    'Hamburg': [53.551, 9.994], 'Hamm': [51.681, 7.820], 'Hannover': [52.376, 9.738], 'Heidelberg': [49.399, 8.673],
+    'Jena': [50.927, 11.589], 'Karlsruhe': [49.007, 8.404], 'Kassel': [51.312, 9.480], 'Kiel': [54.323, 10.123],
+    'Koblenz': [50.356, 7.594], 'Köln': [50.938, 6.960], 'Konstanz': [47.660, 9.176], 'Leipzig': [51.340, 12.375],
+    'Lübeck': [53.866, 10.687], 'Magdeburg': [52.121, 11.628], 'Mainz': [49.993, 8.247], 'Mannheim': [49.488, 8.466],
+    'München': [48.137, 11.576], 'Münster': [51.961, 7.626], 'Nürnberg': [49.452, 11.077], 'Oldenburg': [53.144, 8.214],
+    'Osnabrück': [52.279, 8.047], 'Paderborn': [51.719, 8.754], 'Passau': [48.567, 13.432], 'Potsdam': [52.391, 13.064],
+    'Regensburg': [49.013, 12.102], 'Rostock': [54.092, 12.099], 'Saarbrücken': [49.240, 6.997], 'Schwerin': [53.636, 11.401],
+    'Siegen': [50.875, 8.024], 'Stralsund': [54.309, 13.082], 'Stuttgart': [48.776, 9.183], 'Trier': [49.750, 6.637],
+    'Ulm': [48.401, 9.988], 'Wiesbaden': [50.078, 8.240], 'Wuppertal': [51.256, 7.151], 'Würzburg': [49.791, 9.953]
+  };
+  // Ort eines Profils: eigener Ort (Name + Koordinaten) oder die Landeshauptstadt des Bundeslands
+  function sunPlace(prof) {
+    const o = prof && prof.sonnenOrt;
+    if (o && isFinite(+o.lat) && isFinite(+o.lon) && Math.abs(+o.lat) <= 66 && Math.abs(+o.lon) <= 180) return { name: o.name || 'Eigener Ort', lat: +o.lat, lon: +o.lon };
+    const n = SONNE_HAUPTSTADT[(prof && prof.bundesland) || 'NW'] || 'Düsseldorf';
+    return { name: n, lat: SONNE_ORTE[n][0], lon: SONNE_ORTE[n][1], standard: true };
+  }
+  // Sonnenaufgang und -untergang (Oberrand der Sonne mit Refraktion, Höhe −0,833°) nach den Formeln der NOAA,
+  // je zweimal verfeinert. Ergebnis in deutscher Ortszeit (MEZ/MESZ), Genauigkeit etwa eine Minute.
+  const deg = x => x * 180 / Math.PI;
+  function sunEventUTC(y, m, d, lat, lon, rise) {
+    let min = 720 - 4 * lon + (rise ? -360 : 360);   // Startwert: 6 bzw. 18 Uhr Ortszeit (in UTC-Minuten)
+    for (let k = 0; k < 3; k++) {
+      const jd = Date.UTC(y, m - 1, d, 0, 0) / DAY + 2440587.5 + min / 1440, t = (jd - 2451545) / 36525;
+      const L0 = (280.46646 + t * (36000.76983 + t * 0.0003032)) % 360, M = 357.52911 + t * (35999.05029 - 0.0001537 * t);
+      const e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);
+      const Cc = Math.sin(rad(M)) * (1.914602 - t * (0.004817 + 0.000014 * t)) + Math.sin(rad(2 * M)) * (0.019993 - 0.000101 * t) + Math.sin(rad(3 * M)) * 0.000289;
+      const om = 125.04 - 1934.136 * t, lam = L0 + Cc - 0.00569 - 0.00478 * Math.sin(rad(om));
+      const eps = 23 + (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60 + 0.00256 * Math.cos(rad(om));
+      const dec = Math.asin(Math.sin(rad(eps)) * Math.sin(rad(lam)));
+      const yy = Math.tan(rad(eps) / 2) ** 2;
+      const eqt = 4 * deg(yy * Math.sin(2 * rad(L0)) - 2 * e * Math.sin(rad(M)) + 4 * e * yy * Math.sin(rad(M)) * Math.cos(2 * rad(L0))
+        - 0.5 * yy * yy * Math.sin(4 * rad(L0)) - 1.25 * e * e * Math.sin(2 * rad(M)));
+      const c = (Math.cos(rad(90.833)) - Math.sin(rad(lat)) * Math.sin(dec)) / (Math.cos(rad(lat)) * Math.cos(dec));
+      if (c > 1 || c < -1) return null;   // Polarnacht bzw. Mitternachtssonne (in Deutschland nicht möglich)
+      const ha = deg(Math.acos(c));
+      min = 720 - 4 * lon - eqt + (rise ? -4 * ha : 4 * ha);
+    }
+    return Date.UTC(y, m - 1, d, 0, 0) + min * 60000;
+  }
+  function sunTimes(date, place) {
+    const y = +date.slice(0, 4), m = +date.slice(5, 7), d = +date.slice(8, 10);
+    const r = sunEventUTC(y, m, d, place.lat, place.lon, true), s = sunEventUTC(y, m, d, place.lat, place.lon, false);
+    if (r == null || s == null) return null;
+    const hm = ms => jdToLocal((ms + 30000) / DAY + 2440587.5).time;   // auf volle Minute runden
+    return { rise: hm(r), set: hm(s), len: Math.round((s - r) / 60000), lenS: Math.round((s - r) / 1000) };
+  }
+  const dayLen = min => Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') + ' min';
+
   // Jahreszeiten (Tagundnachtgleichen, Sonnenwenden) nach Meeus, Kap. 27
   const SEASON_TERMS = [[485, 324.96, 1934.136], [203, 337.23, 32964.467], [199, 342.08, 20.186], [182, 27.85, 445267.112],
     [156, 73.14, 45036.886], [136, 171.52, 22518.443], [77, 222.54, 65928.934], [74, 296.72, 3034.906], [70, 243.58, 9037.513],
@@ -302,6 +362,8 @@
     });
     if (show.mond !== false) moonPhases(y).forEach(m => { const d = days[m.date]; if (d) { d.moon = m; d.items.push({ type: 'mond', text: (m.full ? 'Vollmond' : 'Neumond') + ' ' + m.time + ' Uhr' }); } });
     if (show.kw !== false) Object.values(days).forEach(d => { if (dow(d.date) === 0 || d.date.endsWith('-01-01')) d.kw = isoWeek(d.date); });
+    // Sonnenauf- und -untergang für jeden Tag (Ort aus den Einstellungen bzw. Landeshauptstadt)
+    if (show.sonne !== false) { const pl = sunPlace(prof); Object.values(days).forEach(d => { d.sun = sunTimes(d.date, pl); }); }
     const stats = absenceStats(y, prof, work);
     if (show.abwesenheit !== false) stats.forEach((st, pi) => st.entries.forEach((e, ei) => {
       for (let s = e.from; s <= (e.to || e.from); s = addDays(s, 1)) if (days[s]) {
@@ -352,6 +414,6 @@
 
   const api = { DAY, iso, parseISO, toISO, addDays, dow, diffDays, yearOf, daysInMonth, isLeap, WD, WD_LONG, MONTHS,
     FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, HOLIDAYS_BY_STATE, holidaysForState, easter, holidays, moonPhases, seasonJD, jdToLocal,
-    isoWeek, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
+    isoWeek, SONNE_ORTE, SONNE_HAUPTSTADT, sunPlace, sunTimes, dayLen, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

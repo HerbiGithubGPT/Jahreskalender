@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.52';
+  const APP_VERSION = '1.0.53';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -14,7 +14,7 @@
   const FERIEN_KURZ = { Winterferien: 'Winter', Osterferien: 'Ostern', Pfingstferien: 'Pfingsten', Sommerferien: 'Sommer', Herbstferien: 'Herbst', Weihnachtsferien: 'Weihnachten' };
   const DEFAULT_COLORS = { sat: '#d6e4f5', sun: '#8eb4e3', holiday: '#e6b8b7', ferien: '#92d899' };
   const SHOW_LABELS = { feiertage: 'Fest-, Feier- und Gedenktage', ferien: 'Schulferien', geburtstage: 'Geburtstage', jahreszeiten: 'Jahreszeiten, Sommerzeit',
-    kw: 'Kalenderwochen', mond: 'Mondphasen', termine: 'Termine', abwesenheit: 'Abwesenheit (Urlaub, krank …)',
+    kw: 'Kalenderwochen', sonne: 'Sonnenauf- und -untergang', mond: 'Mondphasen', termine: 'Termine', abwesenheit: 'Abwesenheit (Urlaub, krank …)',
     absLuecke: 'Abwesenheitsbalken an freien Tagen unterbrechen', ferLuecke: 'Ferienbalken an freien Tagen unterbrechen' };
 
   // ---------------------------------------------------------------- Daten
@@ -234,6 +234,9 @@
   }
 
   // ---------------------------------------------------------------- Kalender
+  // Sonnenzeiten: „8:34“ statt „08:34“; Text für Tooltip und Tagesfenster
+  const hm0 = t => t.replace(/^0/, '');
+  const sunTip = d => d.sun ? 'Sonnenaufgang ' + d.sun.rise + ' Uhr, Sonnenuntergang ' + d.sun.set + ' Uhr (Tageslänge ' + C.dayLen(d.sun.len) + ')' : '';
   function dayClass(d) {
     const wd = C.dow(d.date), p = prof();
     if (d.holidayFree) return 'hol';
@@ -245,10 +248,28 @@
     const p = prof(), y = data.year;
     const absMany = Y.stats.filter(st => st.entries.some(e => e.inYear)).length > 4;   // viele Personen: schmalere Balken
     const head = `<div class="kalTools">
-      <div class="seg"><button data-view="jahr" class="${ui.view === 'jahr' ? 'on' : ''}">Jahr</button><button data-view="monat" class="${ui.view === 'monat' ? 'on' : ''}">Monat</button></div>
+      <div class="seg"><button data-view="jahr" class="${ui.view === 'jahr' ? 'on' : ''}">Jahr</button><button data-view="monat" class="${ui.view === 'monat' ? 'on' : ''}">Monat</button>${p.show.sonne !== false ? `<button data-view="sonne" class="${ui.view === 'sonne' ? 'on' : ''}" title="Sonnenauf- und -untergang als Jahresliste">☀ Sonne</button>` : ''}</div>
       <span class="info">${Y.workdays} Arbeitstage · ${Y.freedays} freie Tage</span></div>`;
     let body = '';
-    if (ui.view === 'jahr') {
+    if (ui.view === 'sonne' && p.show.sonne === false) ui.view = 'jahr';
+    if (ui.view === 'sonne') {
+      // Jahresliste der Sonnenzeiten: Zeilen = Tage, Spalten = Monate
+      const pl = C.sunPlace(p), all = Object.values(Y.days).filter(d => d.sun);
+      const kurz = all.reduce((a, d) => d.sun.lenS < a.sun.lenS ? d : a, all[0]), lang = all.reduce((a, d) => d.sun.lenS > a.sun.lenS ? d : a, all[0]);
+      body = `<div class="sunBox"><h2 class="kalTitle">☀ Sonnenauf- und -untergang ${y} – ${esc(pl.name)}</h2>
+        <p class="small">↑ Sonnenaufgang · ↓ Sonnenuntergang · Uhrzeiten in deutscher Zeit, Sommerzeit berücksichtigt. Kürzester Tag: ${C.fmt.deShort(kurz.date)} (${C.dayLen(kurz.sun.len)}), längster Tag: ${C.fmt.deShort(lang.date)} (${C.dayLen(lang.sun.len)}).
+          <a href="#" id="sunOrt">Ort ändern</a> · <a href="#" onclick="window.print();return false">Drucken</a></p>
+        <div class="sunWrap"><table class="sunTab"><thead><tr><th></th>${C.MONTHS.map(mn => `<th>${mn.slice(0, 3)}</th>`).join('')}</tr></thead><tbody>`;
+      for (let dd = 1; dd <= 31; dd++) {
+        body += `<tr><th>${dd}.</th>`;
+        for (let m = 1; m <= 12; m++) {
+          const s = dd <= C.daysInMonth(y, m) ? C.iso(y, m, dd) : null, d = s && Y.days[s];
+          body += !d || !d.sun ? '<td class="x"></td>' : `<td class="${dayClass(d)}${s === todayISO() ? ' today' : ''}" data-d="${s}" title="${esc(C.fmt.deShort(s) + ': ' + sunTip(d))}"><span>↑${hm0(d.sun.rise)}</span><span>↓${hm0(d.sun.set)}</span></td>`;
+        }
+        body += '</tr>';
+      }
+      body += '</tbody></table></div></div>';
+    } else if (ui.view === 'jahr') {
       // Überschrift und Monatsnamen bleiben beim Scrollen oben stehen (eigener Kopf, der waagerecht mitscrollt)
       body = `<div class="yBox"><div class="yStick"><h2 class="kalTitle">${esc((p.title || 'Jahreskalender') + ' ' + y)}</h2>
         <div class="yHeadWrap"><div class="year yHead">${C.MONTHS.map(mn => `<div class="mcol"><div class="mhead">${mn}</div></div>`).join('')}</div></div></div>
@@ -260,10 +281,10 @@
           if (dd > dim) { body += '<div class="day empty"></div>'; continue; }
           const s = C.iso(y, m, dd), d = Y.days[s];
           const lines = [].concat(d.top, d.mid, d.bot).map(lineText);
-          const tip = d.items.map(it => it.text).join('\n');
+          const tip = d.items.map(it => it.text).concat(d.sun ? [sunTip(d)] : []).join('\n');
           const ferOn = C.ferBar(d, p.show), absOn = C.absBar(d, p.show);
           body += `<div class="day${d.ferien ? ' fer' : ''}${s === todayISO() ? ' today' : ''}" data-d="${s}" title="${esc(tip)}">
-            <div class="dn ${dayClass(d)}"><b>${String(dd).padStart(2, '0')} ${C.WD[C.dow(s)]}</b>${d.kw ? `<i>${d.kw}.KW</i>` : ''}</div>
+            <div class="dn ${dayClass(d)}"><b>${String(dd).padStart(2, '0')} ${C.WD[C.dow(s)]}</b>${d.kw ? `<i>${d.kw}.KW</i>` : d.sun ? `<i class="sunT"><span>↑</span>${hm0(d.sun.rise)}<br><span>↓</span>${hm0(d.sun.set)}</i>` : ''}</div>
             <div class="tx${d.moon ? ' hm' : ''}">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
             ${d.moon ? `<span class="moon">${d.moon.full ? '○' : '●'}</span>` : ''}
             ${ferOn ? '<i class="fs"></i>' : ''}<div class="abs${absMany ? ' many' : ''}">${absOn ? absSlots(d) : ''}</div></div>`;
@@ -278,7 +299,7 @@
         const s = C.iso(y, m, dd), d = Y.days[s];
         const items = d.items.filter(it => it.type !== 'mond' || true);
         body += `<div class="mrow${C.ferBar(d, p.show) ? ' fer' : ''}${s === todayISO() ? ' today' : ''}" data-d="${s}">
-          <div class="dn ${dayClass(d)}"><b>${String(dd).padStart(2, '0')}</b><span>${C.WD[C.dow(s)]}</span>${d.kw ? `<i>KW ${d.kw}</i>` : ''}</div>
+          <div class="dn ${dayClass(d)}"><b>${String(dd).padStart(2, '0')}</b><span>${C.WD[C.dow(s)]}</span>${d.kw ? `<i>KW ${d.kw}</i>` : ''}${d.sun ? `<i class="sunT" title="${esc(sunTip(d))}"><span>↑</span>${hm0(d.sun.rise)} <span>↓</span>${hm0(d.sun.set)}</i>` : ''}</div>
           <div class="mtx">${items.map(it => `<div class="it ${it.type}">${esc(lineText(it))}</div>`).join('')}
           ${d.abs.map(a => `<div class="it absit"><i style="background:${esc(a.color)}"></i>${esc(a.name)}: ${esc(a.reason)}${a.comment ? ' – ' + esc(a.comment) : ''}</div>`).join('')}
           ${d.ferien ? `<div class="it ferit">${esc(d.ferien)}</div>` : ''}</div></div>`;
@@ -295,6 +316,8 @@
     }
     if ($('#bkNow')) { $('#bkNow').onclick = exportData; $('#bkLater').onclick = () => { backup.snooze = Date.now() + 7 * 864e5; store(KEY_BACKUP, backup); render(); }; }
     $$('.seg button').forEach(b => b.onclick = () => { ui.view = b.dataset.view; saveUI(); render(); });
+    if ($('#sunOrt')) $('#sunOrt').onclick = e => { e.preventDefault(); ui.tab = 'einstellungen'; saveUI(); render(); setTimeout(() => { const c = $('#sunCard'); if (c) c.scrollIntoView({ block: 'start' }); }, 50); };
+    $$('.sunTab td[data-d]').forEach(td => td.onclick = () => dayDialog(td.dataset.d));
     if ($('#mPrev')) {
       $('#mPrev').onclick = () => { if (ui.month === 1) { ui.month = 12; data.year--; save(); rebuild(); } else ui.month--; saveUI(); render(); };
       $('#mNext').onclick = () => { if (ui.month === 12) { ui.month = 1; data.year++; save(); rebuild(); } else ui.month++; saveUI(); render(); };
@@ -371,7 +394,52 @@
     return `<div class="kalFoot">
       ${p.show.ferien !== false ? `<div class="ferTab"><h3>Schulferien ${esc(C.BUNDESLAENDER[p.bundesland] || '')} ${data.year}</h3><div class="ferGrid">${fer}</div></div>` : ''}
       <div class="leg">${(p.legend || []).filter(Boolean).map(l => `<div>${esc(l)}</div>`).join('')}${pers ? `<div>${pers}</div>` : ''}
-      <div class="small">* = arbeitsfreier Feiertag · ● Neumond · ○ Vollmond · Tag antippen für Details</div></div></div>`;
+      <div class="small">* = arbeitsfreier Feiertag · ● Neumond · ○ Vollmond${p.show.sonne !== false ? ' · ↑ Sonnenaufgang ↓ Sonnenuntergang (' + esc(C.sunPlace(p).name) + ')' : ''} · Tag antippen für Details</div></div></div>`;
+  }
+  // ---------------------------------------------------------------- Ort für die Sonnenzeiten (Einstellungen)
+  function sunCard(p) {
+    const pl = C.sunPlace(p), haupt = C.SONNE_HAUPTSTADT[p.bundesland] || 'Düsseldorf';
+    const inList = p.sonnenOrt && C.SONNE_ORTE[p.sonnenOrt.name] && +p.sonnenOrt.lat === C.SONNE_ORTE[p.sonnenOrt.name][0] && +p.sonnenOrt.lon === C.SONNE_ORTE[p.sonnenOrt.name][1];
+    const sel = !p.sonnenOrt ? '' : inList ? p.sonnenOrt.name : '__eigen';
+    const heute = C.sunTimes(todayISO(), pl);
+    const names = Object.keys(C.SONNE_ORTE).sort((a, b) => a.localeCompare(b, 'de'));
+    return `<section class="card" id="sunCard"><h3>☀ Ort für Sonnenauf- und -untergang</h3>
+      <div class="grid2"><label class="fld"><span>Ort</span><select id="sunSel">
+        <option value=""${sel === '' ? ' selected' : ''}>Landeshauptstadt: ${esc(haupt)} (Standard)</option>
+        ${names.map(n => `<option value="${esc(n)}"${sel === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}
+        <option value="__eigen"${sel === '__eigen' ? ' selected' : ''}>Eigener Ort (Koordinaten) …</option></select></label>
+        <div class="fld"><span>Oder automatisch</span><button class="btn" id="sunGeo">📍 Meinen Standort verwenden</button></div></div>
+      <div class="grid4" id="sunOwn"${sel === '__eigen' ? '' : ' hidden'}>
+        <label class="fld"><span>Name</span><input id="sunName" value="${esc(sel === '__eigen' ? p.sonnenOrt.name : '')}" placeholder="z. B. Mein Wohnort"></label>
+        <label class="fld"><span>Breite (z. B. 51,50)</span><input id="sunLat" inputmode="decimal" value="${sel === '__eigen' ? String(p.sonnenOrt.lat).replace('.', ',') : ''}"></label>
+        <label class="fld"><span>Länge (z. B. 7,63)</span><input id="sunLon" inputmode="decimal" value="${sel === '__eigen' ? String(p.sonnenOrt.lon).replace('.', ',') : ''}"></label>
+        <div class="fld"><span>&nbsp;</span><button class="btn primary" id="sunOk">Übernehmen</button></div></div>
+      <p class="small">Aktuell: <b>${esc(pl.name)}</b> – heute ↑ ${heute ? hm0(heute.rise) : '–'} · ↓ ${heute ? hm0(heute.set) : '–'} Uhr.
+        Innerhalb eines Bundeslands unterscheiden sich die Zeiten um bis zu etwa 10 Minuten, darum lohnt sich ein Ort in deiner Nähe.
+        Dein Standort wird nur auf diesem Gerät gespeichert. Ein- und ausblenden kannst du die Sonnenzeiten unter „Was im Kalender erscheint“.</p></section>`;
+  }
+  function sunCardEvents(p) {
+    const setOrt = (o, msg) => { if (o) p.sonnenOrt = o; else delete p.sonnenOrt; commit(msg); };
+    $('#sunSel').onchange = e => {
+      const v = e.target.value;
+      if (v === '__eigen') { $('#sunOwn').hidden = false; $('#sunName').focus(); return; }
+      if (!v) return setOrt(null, 'Sonnenzeiten für ' + (C.SONNE_HAUPTSTADT[p.bundesland] || 'Düsseldorf') + '.');
+      setOrt({ name: v, lat: C.SONNE_ORTE[v][0], lon: C.SONNE_ORTE[v][1] }, 'Sonnenzeiten für ' + v + '.');
+    };
+    $('#sunOk').onclick = () => {
+      const num = id => parseFloat(String($(id).value).replace(',', '.').trim());
+      const lat = num('#sunLat'), lon = num('#sunLon');
+      if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 66 || Math.abs(lon) > 180) return toast('Bitte Breite und Länge als Zahlen eingeben, z. B. 51,50 und 7,63.', true);
+      setOrt({ name: $('#sunName').value.trim() || 'Eigener Ort', lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 }, 'Eigener Ort übernommen.');
+    };
+    $('#sunGeo').onclick = () => {
+      if (!navigator.geolocation) return toast('Der Standort ist hier nicht verfügbar – bitte einen Ort aus der Liste wählen.', true);
+      toast('Standort wird ermittelt …');
+      navigator.geolocation.getCurrentPosition(
+        pos => setOrt({ name: 'Mein Standort', lat: Math.round(pos.coords.latitude * 1000) / 1000, lon: Math.round(pos.coords.longitude * 1000) / 1000 }, 'Sonnenzeiten für deinen Standort.'),
+        () => toast('Standort nicht verfügbar (keine Freigabe?). Bitte einen Ort aus der Liste wählen.', true),
+        { timeout: 15000, maximumAge: 864e5 });
+    };
   }
   function dayDialog(s) {
     const d = Y.days[s];
@@ -395,6 +463,7 @@
       }))
       .concat(d.ferien ? [li('ferit', esc(d.ferien), 'f', d.ferien)] : []);
     $('#dlgBody').innerHTML = `<p class="dayInfo">${d.work ? 'Arbeitstag' : 'arbeitsfreier Tag'}${d.kw || C.isoWeek(s) ? ' · KW ' + C.isoWeek(s) : ''}</p>
+      ${d.sun ? `<p class="dayInfo sunInfo"><span>↑</span> Sonnenaufgang ${hm0(d.sun.rise)} · <span>↓</span> Sonnenuntergang ${hm0(d.sun.set)} · Tageslänge ${C.dayLen(d.sun.len)} <small>(${esc(C.sunPlace(prof()).name)})</small></p>` : ''}
       ${rows.length ? `<ul class="dayList">${rows.join('')}</ul>` : '<p class="muted">Keine Einträge.</p>'}`;
     $('#dlgFoot').innerHTML = `<button class="btn" data-add="termin">+ Termin</button><button class="btn" data-add="geb">+ Geburtstag</button><button class="btn" data-add="abw">+ Abwesenheit</button><span class="sp"></span><button class="btn primary" id="dlgCancel">Schließen</button>`;
     $('#dlgCancel').onclick = () => dlg.close();
@@ -686,6 +755,7 @@
         <div class="btnrow" style="margin-top:12px;align-items:center"><label class="inl" style="margin-right:0">Bundesland
           <select id="blSel2">${Object.entries(C.BUNDESLAENDER).map(([k, v]) => `<option value="${k}"${k === p.bundesland ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
         <p class="small">Beim Wechsel des Bundeslands werden die <b>Schulferien</b> und die <b>gesetzlichen Feiertage</b> automatisch angepasst. Heiligabend, Silvester und Rosenmontag bleiben, wie du sie eingestellt hast. Wechselst du zurück, gilt wieder deine frühere Auswahl für dieses Bundesland.</p></section>
+      ${sunCard(p)}
       <section class="card"><h3>Arbeitstage</h3><div class="chks c4">${wd}</div></section>
       <section class="card"><h3>Farben${pro ? '' : proTag}</h3><div class="chks c4">${col}</div>${proHint('Eigene Farben')}</section>
       <section class="card"><h3>Abwesenheitsgründe</h3><p class="small">Der erste Grund wird vom Urlaubsanspruch abgezogen. Umbenennen ändert auch die vorhandenen Einträge.</p>
@@ -707,6 +777,7 @@
     $$('[data-hol]').forEach(c => c.onchange = () => { p.holidays[c.dataset.hol] = c.checked; commit(); });
     // Bundesland wählen: Schulferien und gesetzliche Feiertage werden direkt umgestellt
     $('#blSel2').onchange = e => changeBundesland(e.target.value);
+    sunCardEvents(p);
     $$('[data-wd]').forEach(c => c.onchange = () => { p.weekdays[+c.dataset.wd] = c.checked; commit(); });
     $$('[data-col]').forEach(c => c.onchange = () => { p.colors[c.dataset.col] = c.value; commit(); });
     $$('[data-reason]').forEach(c => c.onchange = () => {
@@ -848,6 +919,7 @@
     ['🎂', 'Geburtstage mit Alter', 'Das Alter wird jedes Jahr automatisch ausgerechnet und hinter den Namen geschrieben.'],
     ['💬', 'Kommentare im PDF', 'Maus über einen Abwesenheits- oder Ferienbalken: Name, Anlass, Anzahl Tage, Urlaubstage und Zeitraum erscheinen.'],
     ['🌙', 'Mond, Jahreszeiten, KW', 'Mondphasen, Jahreszeitenbeginn mit Uhrzeit, Sommerzeit und Kalenderwochen – alles berechnet.'],
+    ['☀️', 'Sonnenauf- und -untergang', 'Für jeden Tag an deinem Ort, im Kalender, im PDF und als Jahresliste.'],
     ['👥', 'Mehrere Profile', 'Z. B. ein privater und ein öffentlicher Kalender mit eigenen Einträgen und Einstellungen.'],
     ['📴', 'Funktioniert offline', 'Einmal geöffnet, läuft die App auch ohne Internet. Deine Daten bleiben auf deinem Gerät.']
   ];
@@ -881,6 +953,7 @@
           <p><b>Auf einen Tag tippen</b> zeigt alle Einträge des Tages. Dort kannst du direkt einen Termin, Geburtstag oder eine Abwesenheit für diesen Tag anlegen. Bei Abwesenheiten steht dort auch, wie viele Tage jemand insgesamt weg ist, wie viele Urlaubs- bzw. Arbeitstage das sind und beim Urlaub der Resturlaub.</p>
           <p>Farben: <span class="sw" style="background:var(--sat)"></span> Samstag/freier Wochentag, <span class="sw" style="background:var(--sun)"></span> Sonntag, <span class="sw" style="background:var(--hol)"></span> freier Feiertag, <span class="sw" style="background:var(--fer)"></span> grüner Ferienbalken am rechten Rand = Schulferien, farbige Abwesenheitsbalken = Urlaub, Krankheit usw.. Ein * vor dem Feiertag bedeutet arbeitsfrei.</p>
           <p>Die <b>Abwesenheitsbalken setzen an arbeitsfreien Tagen aus</b> (Wochenende, freier Feiertag) – so siehst du genau die Tage, die vom Urlaub abgehen. Die Ferienbalken laufen durch. Beides lässt sich unter Einstellungen → „Was im Kalender erscheint“ umstellen.</p>
+          <p><b>Sonnenauf- und -untergang:</b> Unter dem Datum steht ↑ für den Sonnenaufgang und ↓ für den Sonnenuntergang (montags hat die Kalenderwoche Vorrang). Im Tagesfenster steht zusätzlich die Tageslänge. Mit „☀ Sonne“ neben Jahr/Monat bekommst du alle Zeiten des Jahres als Liste zum Ansehen und Drucken. Berechnet wird für die Landeshauptstadt deines Bundeslands – unter Einstellungen kannst du einen Ort in deiner Nähe, eigene Koordinaten oder deinen Standort wählen.</p>
           <p>Fehlen für das angezeigte Jahr die Schulferien, erscheint über dem Kalender ein Hinweis mit „Jetzt laden“ und „Von Hand eintragen“.</p>
           <p>Passt ein Eintrag nicht in die Zelle, wird die Schrift automatisch kleiner.</p></details>
         <details><summary>🏖️ Urlaub</summary>
@@ -897,7 +970,8 @@
         <details><summary>⚙️ Einstellungen</summary>
           <p>Bundesland, welche Feiertage frei sind, was im Kalender erscheint, Arbeitstage, Farben, Überschrift und Legende. Außerdem Profile anlegen und deine Daten sichern.</p>
           <p><b>Bundesland wechseln:</b> Schulferien und gesetzliche Feiertage passen sich an. Hast du Feiertage von Hand an- oder abgewählt, merkt sich die App das je Bundesland – wechselst du zurück, gilt wieder deine Auswahl.</p>
-          <p><b>Was im Kalender erscheint:</b> Hier stellst du auch ein, ob Abwesenheits- und Ferienbalken an freien Tagen unterbrochen werden.</p>
+          <p><b>Ort für Sonnenauf- und -untergang:</b> Standard ist die Landeshauptstadt. Wähle eine Stadt aus der Liste, gib eigene Koordinaten ein oder tippe auf „Meinen Standort verwenden“. Der Standort bleibt auf deinem Gerät.</p>
+          <p><b>Was im Kalender erscheint:</b> Hier blendest du u. a. die Sonnenzeiten ein und aus und stellst ein, ob Abwesenheits- und Ferienbalken an freien Tagen unterbrochen werden.</p>
           <p><b>Daten:</b> Unter „Daten exportieren“ siehst du, wann du zuletzt gesichert hast und wie viele Änderungen seitdem dazugekommen sind. Vor „Daten importieren“ und „Alles löschen“ fragt die App, ob sie vorher eine Sicherung speichern soll.</p></details>
         <details><summary>⭐ Kostenlos und Pro</summary>
           ${inStoreApp() ? '' : '<p><b>In dieser Web-Version sind alle Funktionen kostenlos freigeschaltet.</b> Die Unterscheidung gilt für die Android-App aus dem Google Play Store:</p>'}
