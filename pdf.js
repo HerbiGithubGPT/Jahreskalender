@@ -148,7 +148,7 @@
             // Sonnenauf- und -untergang unter dem Datum (die KW hat Vorrang)
             const st = '↑' + d.sun.rise.replace(/^0/, '') + ' ↓' + d.sun.set.replace(/^0/, '');
             const f = fitText(st, dateW - 1.6, fsText * 0.72, fsText * 0.45, 'normal');
-            doc.setTextColor(122, 75, 0); text(f.s, x0 + 1.2, y0 + rowH * 0.78); doc.setTextColor(0, 0, 0);
+            doc.setTextColor(105, 105, 105); text(f.s, x0 + 1.2, y0 + rowH * 0.78); doc.setTextColor(0, 0, 0);
           }
           // Mondphase: wird ganz rechts am Zellenrand gezeichnet (nach den Streifen, siehe unten)
           const moonR = Math.min(rowH * 0.11, 1.9);
