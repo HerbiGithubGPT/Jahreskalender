@@ -238,21 +238,28 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
 .day .dn i.sunT { display: block; font-size: 8.5px; line-height: 1.05; color: #666; white-space: nowrap; margin-top: 1px; }
 .sunT span, .sunInfo span { color: #888; font-weight: 700; }
 .mrow .dn i.sunT { font-size: 10.5px; color: #666; margin-top: 2px; white-space: nowrap; }
-.sunWrap { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
-.sunTab { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* Sonnen-Jahresliste füllt genau das Fenster: Überschrift, Erklärung und Monatsnamen bleiben stehen,
+   nur die Tabelle scrollt (Tageszahlen links bleiben beim seitlichen Wischen ebenfalls stehen) */
+.sunBox { position: sticky; top: var(--stickTop, 100px); display: flex; flex-direction: column; background: var(--bg);
+  height: calc(100vh - var(--stickTop, 100px) - var(--stickBottom, 0px) - 20px); height: calc(100dvh - var(--stickTop, 100px) - var(--stickBottom, 0px) - 20px); }
+.sunBox > .kalTitle { margin-top: 6px; }
+.sunBox > .small { margin: 0 0 8px; }
+.sunWrap { flex: 1 1 auto; min-height: 0; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; overscroll-behavior: contain; }
+.sunTab { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1240px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .sunTab th { background: #f3f6fa; padding: 4px; font-weight: 700; text-align: center; border: 1px solid #e3e7ec; }
-.sunTab thead th { position: sticky; top: 0; }
-.sunTab td { border: 1px solid #e3e7ec; padding: 2px 3px; text-align: center; line-height: 1.15; cursor: pointer; }
+.sunTab thead th { position: sticky; top: 0; z-index: 2; box-shadow: 0 1px 0 #cfd6de; }
+.sunTab tbody th { position: sticky; left: 0; z-index: 1; }
+.sunTab thead th:first-child { left: 0; z-index: 3; }
+.sunTab td { border: 1px solid #e3e7ec; padding: 3px 4px; text-align: center; line-height: 1.25; cursor: pointer; }
 .sunTab td.sat { background: var(--sat); } .sunTab td.sun { background: var(--sun); } .sunTab td.hol { background: var(--hol); }
 .sunTab td.today { outline: 2px solid var(--blue2); outline-offset: -2px; }
 .sunTab td.x { background: #f7f7f7; cursor: default; }
-@media print { .sunWrap { overflow: visible; border: 0; } .sunTab { min-width: 0; font-size: 9px; } .sunBox .small a { display: none; } }
+@media print { .sunBox { position: static; height: auto; display: block; } .sunWrap { overflow: visible; max-height: none; border: 0; } .sunTab { min-width: 0; font-size: 7.5px; } .sunTab th { position: static !important; } .sunBox .small a { display: none; } }
 .spende { margin: 14px 0; } .spende p { margin: 6px 0 10px; } .spende a.btn { display: inline-block; text-decoration: none; }
 @media print { .spende { display: none !important; } }
 [hidden] { display: none !important; }
-/* Jahresliste: Symbole und Uhrzeiten in zwei sauber ausgerichteten Spalten, Ziffern gleich breit */
-.sunTab td .st { display: inline-grid; grid-template-columns: 1.1em auto; column-gap: 2px; text-align: left; font-variant-numeric: tabular-nums; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+/* Jahresliste: Zeile 1 „↑ 08:35 ↓ 16:27“, Zeile 2 „☀ 07:53 h“ – Symbole und Ziffern sauber ausgerichtet */
+.sunTab td .st { display: inline-grid; grid-template-columns: 1em auto 1.3em auto; column-gap: 2px; text-align: left; font-variant-numeric: tabular-nums; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
 .sunTab td .st b { font-weight: 700; color: #888; text-align: center; }
 .sunTab td .st span { color: #333; white-space: nowrap; }
-.sunTab td .st .len { color: #888; font-size: 10.5px; line-height: 1.5; }
-@media print { .sunTab td .st .len { font-size: 7.5px; } }
+.sunTab td .st span.len { grid-column: 2 / span 3; }

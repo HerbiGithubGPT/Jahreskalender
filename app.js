@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.57';
+  const APP_VERSION = '1.0.58';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -264,7 +264,7 @@
         body += `<tr><th>${dd}.</th>`;
         for (let m = 1; m <= 12; m++) {
           const s = dd <= C.daysInMonth(y, m) ? C.iso(y, m, dd) : null, d = s && Y.days[s];
-          body += !d || !d.sun ? '<td class="x"></td>' : `<td class="${dayClass(d)}${s === todayISO() ? ' today' : ''}" data-d="${s}" title="${esc(C.fmt.deShort(s) + ': ' + sunTip(d))}"><div class="st"><b>↑</b><span>${d.sun.rise}</span><b>↓</b><span>${d.sun.set}</span><b class="len">☀︎</b><span class="len">${String(Math.floor(d.sun.len / 60)).padStart(2, '0')}:${String(d.sun.len % 60).padStart(2, '0')} h</span></div></td>`;
+          body += !d || !d.sun ? '<td class="x"></td>' : `<td class="${dayClass(d)}${s === todayISO() ? ' today' : ''}" data-d="${s}" title="${esc(C.fmt.deShort(s) + ': ' + sunTip(d))}"><div class="st"><b>↑</b><span>${d.sun.rise}</span><b>↓</b><span>${d.sun.set}</span><b>☀︎</b><span class="len">${String(Math.floor(d.sun.len / 60)).padStart(2, '0')}:${String(d.sun.len % 60).padStart(2, '0')} h</span></div></td>`;
         }
         body += '</tr>';
       }
@@ -332,6 +332,7 @@
       const el = $('[data-d="' + todayISO() + '"]', $('#main'));
       if (el) { el.scrollIntoView({ block: 'center', inline: 'center', behavior: start ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); }
     }); }
+    if (ui.view === 'sonne') setStickTop();
     if (ui.view === 'jahr') {
       requestAnimationFrame(fitCells);
       setStickTop();
@@ -345,6 +346,8 @@
     let h = top ? top.offsetHeight : 0;
     if (tabs && getComputedStyle(tabs).position === 'sticky') h = Math.max(h, (parseFloat(getComputedStyle(tabs).top) || 0) + tabs.offsetHeight);
     document.documentElement.style.setProperty('--stickTop', h + 'px');
+    // Am Handy liegt die Reiterleiste fest unten: deren Höhe für Scrollbereiche (Sonnen-Jahresliste) mit abziehen
+    document.documentElement.style.setProperty('--stickBottom', (tabs && getComputedStyle(tabs).position === 'fixed' ? tabs.offsetHeight : 0) + 'px');
   }
   // Text in den Tageszellen: bis zum Rand schreiben, bei Platzmangel Schrift verkleinern
   function fitCells() {
