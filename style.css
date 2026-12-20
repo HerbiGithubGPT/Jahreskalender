@@ -236,14 +236,13 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
 
 /* Sonnenauf- und -untergang */
 .day .dn i.sunT { display: block; font-size: 8.5px; line-height: 1.05; color: #666; white-space: nowrap; margin-top: 1px; }
-.sunT span, .sunInfo span, .sunTab span { color: #888; font-weight: 700; }
+.sunT span, .sunInfo span { color: #888; font-weight: 700; }
 .mrow .dn i.sunT { font-size: 10.5px; color: #666; margin-top: 2px; white-space: nowrap; }
 .sunWrap { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
 .sunTab { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .sunTab th { background: #f3f6fa; padding: 4px; font-weight: 700; text-align: center; border: 1px solid #e3e7ec; }
 .sunTab thead th { position: sticky; top: 0; }
 .sunTab td { border: 1px solid #e3e7ec; padding: 2px 3px; text-align: center; line-height: 1.15; cursor: pointer; }
-.sunTab td span { display: block; color: #333; font-weight: 400; }
 .sunTab td.sat { background: var(--sat); } .sunTab td.sun { background: var(--sun); } .sunTab td.hol { background: var(--hol); }
 .sunTab td.today { outline: 2px solid var(--blue2); outline-offset: -2px; }
 .sunTab td.x { background: #f7f7f7; cursor: default; }
@@ -251,3 +250,9 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
 .spende { margin: 14px 0; } .spende p { margin: 6px 0 10px; } .spende a.btn { display: inline-block; text-decoration: none; }
 @media print { .spende { display: none !important; } }
 [hidden] { display: none !important; }
+/* Jahresliste: Symbole und Uhrzeiten in zwei sauber ausgerichteten Spalten, Ziffern gleich breit */
+.sunTab td .st { display: inline-grid; grid-template-columns: 1.1em auto; column-gap: 2px; text-align: left; font-variant-numeric: tabular-nums; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.sunTab td .st b { font-weight: 700; color: #888; text-align: center; }
+.sunTab td .st span { color: #333; white-space: nowrap; }
+.sunTab td .st .len { color: #888; font-size: 10.5px; line-height: 1.5; }
+@media print { .sunTab td .st .len { font-size: 7.5px; } }

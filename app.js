@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.54';
+  const APP_VERSION = '1.0.57';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -257,14 +257,14 @@
       const pl = C.sunPlace(p), all = Object.values(Y.days).filter(d => d.sun);
       const kurz = all.reduce((a, d) => d.sun.lenS < a.sun.lenS ? d : a, all[0]), lang = all.reduce((a, d) => d.sun.lenS > a.sun.lenS ? d : a, all[0]);
       body = `<div class="sunBox"><h2 class="kalTitle">☀ Sonnenauf- und -untergang ${y} – ${esc(pl.name)}</h2>
-        <p class="small">↑ Sonnenaufgang · ↓ Sonnenuntergang · Uhrzeiten in deutscher Zeit, Sommerzeit berücksichtigt. Kürzester Tag: ${C.fmt.deShort(kurz.date)} (${C.dayLen(kurz.sun.len)}), längster Tag: ${C.fmt.deShort(lang.date)} (${C.dayLen(lang.sun.len)}).
+        <p class="small">↑ Sonnenaufgang · ↓ Sonnenuntergang · ☀ Tageslänge (Stunden:Minuten) · Uhrzeiten in deutscher Zeit, Sommerzeit berücksichtigt. Kürzester Tag: ${C.fmt.deShort(kurz.date)} (${C.dayLen(kurz.sun.len)}), längster Tag: ${C.fmt.deShort(lang.date)} (${C.dayLen(lang.sun.len)}).
           <a href="#" id="sunOrt">Ort ändern</a> · <a href="#" onclick="window.print();return false">Drucken</a></p>
         <div class="sunWrap"><table class="sunTab"><thead><tr><th></th>${C.MONTHS.map(mn => `<th>${mn.slice(0, 3)}</th>`).join('')}</tr></thead><tbody>`;
       for (let dd = 1; dd <= 31; dd++) {
         body += `<tr><th>${dd}.</th>`;
         for (let m = 1; m <= 12; m++) {
           const s = dd <= C.daysInMonth(y, m) ? C.iso(y, m, dd) : null, d = s && Y.days[s];
-          body += !d || !d.sun ? '<td class="x"></td>' : `<td class="${dayClass(d)}${s === todayISO() ? ' today' : ''}" data-d="${s}" title="${esc(C.fmt.deShort(s) + ': ' + sunTip(d))}"><span>↑${hm0(d.sun.rise)}</span><span>↓${hm0(d.sun.set)}</span></td>`;
+          body += !d || !d.sun ? '<td class="x"></td>' : `<td class="${dayClass(d)}${s === todayISO() ? ' today' : ''}" data-d="${s}" title="${esc(C.fmt.deShort(s) + ': ' + sunTip(d))}"><div class="st"><b>↑</b><span>${d.sun.rise}</span><b>↓</b><span>${d.sun.set}</span><b class="len">☀︎</b><span class="len">${String(Math.floor(d.sun.len / 60)).padStart(2, '0')}:${String(d.sun.len % 60).padStart(2, '0')} h</span></div></td>`;
         }
         body += '</tr>';
       }
@@ -953,7 +953,7 @@
           <p><b>Auf einen Tag tippen</b> zeigt alle Einträge des Tages. Dort kannst du direkt einen Termin, Geburtstag oder eine Abwesenheit für diesen Tag anlegen. Bei Abwesenheiten steht dort auch, wie viele Tage jemand insgesamt weg ist, wie viele Urlaubs- bzw. Arbeitstage das sind und beim Urlaub der Resturlaub.</p>
           <p>Farben: <span class="sw" style="background:var(--sat)"></span> Samstag/freier Wochentag, <span class="sw" style="background:var(--sun)"></span> Sonntag, <span class="sw" style="background:var(--hol)"></span> freier Feiertag, <span class="sw" style="background:var(--fer)"></span> grüner Ferienbalken am rechten Rand = Schulferien, farbige Abwesenheitsbalken = Urlaub, Krankheit usw.. Ein * vor dem Feiertag bedeutet arbeitsfrei.</p>
           <p>Die <b>Abwesenheitsbalken setzen an arbeitsfreien Tagen aus</b> (Wochenende, freier Feiertag) – so siehst du genau die Tage, die vom Urlaub abgehen. Die Ferienbalken laufen durch. Beides lässt sich unter Einstellungen → „Was im Kalender erscheint“ umstellen.</p>
-          <p><b>Sonnenauf- und -untergang:</b> Unter dem Datum steht ↑ für den Sonnenaufgang und ↓ für den Sonnenuntergang (montags hat die Kalenderwoche Vorrang). Im Tagesfenster steht zusätzlich die Tageslänge. Mit „☀ Sonne“ neben Jahr/Monat bekommst du alle Zeiten des Jahres als Liste zum Ansehen und Drucken. Berechnet wird für die Landeshauptstadt deines Bundeslands – unter Einstellungen kannst du einen Ort in deiner Nähe, eigene Koordinaten oder deinen Standort wählen.</p>
+          <p><b>Sonnenauf- und -untergang:</b> Unter dem Datum steht ↑ für den Sonnenaufgang und ↓ für den Sonnenuntergang (montags hat die Kalenderwoche Vorrang). Im Tagesfenster steht zusätzlich die Tageslänge. Mit „☀ Sonne“ neben Jahr/Monat bekommst du alle Zeiten des Jahres mit Tageslänge als Liste zum Ansehen und Drucken. Berechnet wird für die Landeshauptstadt deines Bundeslands – unter Einstellungen kannst du einen Ort in deiner Nähe, eigene Koordinaten oder deinen Standort wählen.</p>
           <p>Fehlen für das angezeigte Jahr die Schulferien, erscheint über dem Kalender ein Hinweis mit „Jetzt laden“ und „Von Hand eintragen“.</p>
           <p>Passt ein Eintrag nicht in die Zelle, wird die Schrift automatisch kleiner.</p></details>
         <details><summary>🏖️ Urlaub</summary>
