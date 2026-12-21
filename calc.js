@@ -550,7 +550,7 @@
       if (!cal || cal.on === false) return;
       (cal.ev || []).forEach(ev => {
         const task = ev.k === 'a';
-        if (task ? show.extAufgaben === false : show.extTermine === false) return;
+        if (task ? show.extAufgaben === false || (ev.r && show.extSerien === false) : show.extTermine === false) return;
         externInYear(ev, y).forEach(r => {
           let first = true;
           for (let s = r.from < iso(y, 1, 1) ? iso(y, 1, 1) : r.from; s <= r.to; s = addDays(s, 1)) {

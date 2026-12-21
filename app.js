@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.63';
+  const APP_VERSION = '1.0.64';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -14,7 +14,7 @@
   const FERIEN_KURZ = { Winterferien: 'Winter', Osterferien: 'Ostern', Pfingstferien: 'Pfingsten', Sommerferien: 'Sommer', Herbstferien: 'Herbst', Weihnachtsferien: 'Weihnachten' };
   const DEFAULT_COLORS = { sat: '#d6e4f5', sun: '#8eb4e3', holiday: '#e6b8b7', ferien: '#92d899' };
   const SHOW_LABELS = { feiertage: 'Fest-, Feier- und Gedenktage', ferien: 'Schulferien', geburtstage: 'Geburtstage', jahreszeiten: 'Jahreszeiten, Sommerzeit',
-    kw: 'Kalenderwochen', sonne: 'Sonnenauf- und -untergang', mond: 'Mondphasen', termine: 'Termine', extTermine: 'Termine aus dem Google-Kalender (Import)', extAufgaben: 'Aufgaben aus Google (Import)', abwesenheit: 'Abwesenheit (Urlaub, krank …)',
+    kw: 'Kalenderwochen', sonne: 'Sonnenauf- und -untergang', mond: 'Mondphasen', termine: 'Termine', extTermine: 'Termine aus dem Google-Kalender (Import)', extAufgaben: 'Aufgaben aus Google (Import)', extSerien: 'Wiederkehrende Aufgaben aus Google (z. B. täglich)', abwesenheit: 'Abwesenheit (Urlaub, krank …)',
     absLuecke: 'Abwesenheitsbalken an freien Tagen unterbrechen', ferLuecke: 'Ferienbalken an freien Tagen unterbrechen' };
 
   // ---------------------------------------------------------------- Daten
@@ -251,10 +251,10 @@
   // Schnellschalter für importierte Termine und Aufgaben (nur sichtbar, wenn etwas importiert wurde)
   function extToggles(p) {
     const ev = [].concat(...(p.extern || []).map(c => c.ev));
-    const hasT = ev.some(e => e.k !== 'a'), hasA = ev.some(e => e.k === 'a');
+    const hasT = ev.some(e => e.k !== 'a'), hasA = ev.some(e => e.k === 'a'), hasS = ev.some(e => e.k === 'a' && e.r);
     if (!hasT && !hasA) return '';
     const b = (key, label, tip) => `<button data-ext="${key}" class="${p.show[key] !== false ? 'on' : ''}" title="${tip}" aria-pressed="${p.show[key] !== false}">${label}</button>`;
-    return `<div class="seg extSeg">${hasT ? b('extTermine', '📅 Google', 'Importierte Google-Termine ein- oder ausblenden') : ''}${hasA ? b('extAufgaben', '» Aufgaben', 'Importierte Aufgaben ein- oder ausblenden') : ''}</div>`;
+    return `<div class="seg extSeg">${hasT ? b('extTermine', '📅 Google', 'Importierte Google-Termine ein- oder ausblenden') : ''}${hasA ? b('extAufgaben', '» Aufgaben', 'Importierte Aufgaben ein- oder ausblenden') : ''}${hasS && p.show.extAufgaben !== false ? b('extSerien', '🔁<span class="lbl"> Wiederkehrend</span>', 'Wiederkehrende Aufgaben (täglich, wöchentlich …) ein- oder ausblenden – die einmaligen bleiben sichtbar') : ''}</div>`;
   }
   function renderKalender() {
     const p = prof(), y = data.year;
@@ -422,7 +422,7 @@
         <button class="btn sm danger" data-extDel="${i}" aria-label="${esc(c.name)} entfernen">Entfernen</button></li>`;
     }).join('');
     return `<section class="card" id="extCard"><h3>📅 Google-Kalender und Aufgaben${isPro() ? '' : proTag}</h3>
-      <p class="small">Lade deine Termine aus dem Google-Kalender als Datei herunter und lies sie hier ein. Sie erscheinen im Kalender und im PDF und lassen sich jederzeit ein- und ausblenden – oben im Kalender mit <b>📅 Google</b> und <b>» Aufgaben</b> oder hier für jeden Kalender einzeln. Deine eigenen Einträge bleiben unverändert. Die Daten bleiben auf diesem Gerät.</p>
+      <p class="small">Lade deine Termine aus dem Google-Kalender als Datei herunter und lies sie hier ein. Sie erscheinen im Kalender und im PDF und lassen sich jederzeit ein- und ausblenden – oben im Kalender mit <b>📅 Google</b>, <b>» Aufgaben</b> und <b>🔁 Wiederkehrend</b> (tägliche, wöchentliche … Aufgaben) oder hier für jeden Kalender einzeln. Deine eigenen Einträge bleiben unverändert. Die Daten bleiben auf diesem Gerät.</p>
       <details class="small"><summary><b>So bekommst du die Datei</b></summary>
         <p><b>Termine:</b> Am Computer <b>calendar.google.com</b> öffnen → Zahnrad ⚙ oben rechts → <b>Einstellungen</b> → links <b>„Importieren &amp; Exportieren“</b> → <b>„Exportieren“</b>. Die ZIP-Datei musst du nicht entpacken.</p>
         <p><b>Aufgaben:</b> <b>takeout.google.com</b> → „Alle Auswahl aufheben“ → nur <b>„Tasks“</b> anhaken → „Nächster Schritt“ → „Export erstellen“. Die heruntergeladene ZIP-Datei hier einlesen. Übernommen werden offene Aufgaben mit Datum.</p>
@@ -1077,7 +1077,7 @@
         <details><summary>✏️ Eingaben</summary>
           <p><b>Geburtstage:</b> Name und Geburtsdatum mit Jahr – das Alter wird jedes Jahr neu berechnet. Mit „Kurzname“ legst du fest, was im Kalender steht.</p>
           <p><b>Termine:</b> einmalig oder jährlich, auch über mehrere Tage (z. B. „Ramadan“ oder eine Messe). Die Art „freier Tag“ macht z. B. Brückentage arbeitsfrei, „Arbeitstag“ das Gegenteil.</p>
-          <p><b>Google-Kalender und Aufgaben:</b> Unter Einstellungen → „📅 Google-Kalender und Aufgaben“ liest du die Export-Datei aus dem Google-Kalender (ZIP oder .ics) und deine Google-Aufgaben aus Google Takeout ein. Die Termine stehen dann im Kalender und im PDF, Aufgaben mit » davor. Mit den Knöpfen <b>📅 Google</b> und <b>» Aufgaben</b> oben im Kalender blendest du sie mit einem Klick ein und aus, in den Einstellungen auch jeden Kalender einzeln. Uhrzeit und Kalendername stehen im Tagesfenster. Neu einlesen ersetzt den gleichnamigen Kalender, so entstehen keine doppelten Einträge.</p>
+          <p><b>Google-Kalender und Aufgaben:</b> Unter Einstellungen → „📅 Google-Kalender und Aufgaben“ liest du die Export-Datei aus dem Google-Kalender (ZIP oder .ics) und deine Google-Aufgaben aus Google Takeout ein. Die Termine stehen dann im Kalender und im PDF, Aufgaben mit » davor. Mit den Knöpfen <b>📅 Google</b> und <b>» Aufgaben</b> oben im Kalender blendest du sie mit einem Klick ein und aus; <b>🔁 Wiederkehrend</b> blendet nur die täglichen, wöchentlichen usw. Aufgaben aus, die einmaligen bleiben stehen, in den Einstellungen auch jeden Kalender einzeln. Uhrzeit und Kalendername stehen im Tagesfenster. Neu einlesen ersetzt den gleichnamigen Kalender, so entstehen keine doppelten Einträge.</p>
           <p><b>Abwesenheit:</b> Personen mit Farbe und Urlaubsanspruch anlegen, dann Zeiträume mit Grund (Urlaub, Gleittage, Sonderurlaub, Krank) und optional einem Kommentar wie „Dubai“ eintragen.</p>
           <p><b>Schulferien:</b> sind für alle Bundesländer mitgeliefert und werden für fehlende Jahre automatisch aus dem Internet geladen. Hier kannst du sie prüfen, nachladen oder von Hand ändern.</p>
           <p>Sortieren kannst du nach Datum (Jahr, Monat, Tag), nach Tag im Jahr oder nach Name. Das Suchfeld filtert die Liste („3 von 12 Einträgen“).</p>

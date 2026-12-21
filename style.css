@@ -273,3 +273,4 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
 .sunTab td .st span.len { grid-column: 2 / span 3; }
 /* Wenig Platz in der Reiterzeile: die Zahl der Arbeitstage ausblenden (steht auch unter dem Kalender) */
 @media (max-width: 1300px) { .tabTools .kalTools .info { display: none; } }
+@media (max-width: 1300px) { .tabTools .extSeg .lbl { display: none; } }
