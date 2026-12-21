@@ -276,6 +276,149 @@
     return out;
   }
 
+
+  // ---------------------------------------------------------------- Import aus anderen Kalendern (Google & Co.)
+  // Kalenderdatei (.ics, iCalendar) einlesen. Ergebnis: ein Kalender mit Terminen (VEVENT) und Aufgaben (VTODO).
+  // Ein Eintrag: { s: Beginn, e: Ende (je JJJJ-MM-TT), n: Titel, t: Uhrzeit 'HH:MM' oder '', r: Wiederholung, x: ausgelassene Tage, k: 'a' = Aufgabe }
+  const ICS_DAYS = { MO: 0, TU: 1, WE: 2, TH: 3, FR: 4, SA: 5, SU: 6 };
+  const fmtParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+  // ICS-Zeitpunkt → { d: 'JJJJ-MM-TT', t: 'HH:MM' | '' }. UTC-Zeiten (…Z) werden in deutsche Zeit umgerechnet.
+  function icsTime(v, params) {
+    const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/.exec(v || '');
+    if (!m) return null;
+    if (!m[4] || (params && /VALUE=DATE(?!-)/i.test(params))) return { d: m[1] + '-' + m[2] + '-' + m[3], t: '' };
+    if (m[7]) {
+      const o = {}; fmtParts.formatToParts(new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]))).forEach(x => o[x.type] = x.value);
+      return { d: o.year + '-' + o.month + '-' + o.day, t: (o.hour === '24' ? '00' : o.hour) + ':' + o.minute };
+    }
+    return { d: m[1] + '-' + m[2] + '-' + m[3], t: m[4] + ':' + m[5] };
+  }
+  const icsText = v => String(v || '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').replace(/\s+/g, ' ').trim();
+  function parseICS(text, fallbackName) {
+    const lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+    let name = '', cur = null, depth = 0;
+    const raw = [];
+    lines.forEach(l => {
+      const i = l.indexOf(':'); if (i < 0) return;
+      const head = l.slice(0, i), val = l.slice(i + 1), sc = head.indexOf(';');
+      const key = (sc < 0 ? head : head.slice(0, sc)).toUpperCase(), params = sc < 0 ? '' : head.slice(sc + 1);
+      if (key === 'BEGIN') { const v = val.trim().toUpperCase(); if (!cur && (v === 'VEVENT' || v === 'VTODO')) { cur = { kind: v, ex: [] }; depth = 0; } else if (cur) depth++; return; }
+      if (key === 'END') { if (cur && depth) depth--; else if (cur) { raw.push(cur); cur = null; } return; }
+      if (!cur) { if (key === 'X-WR-CALNAME' && !name) name = icsText(val); return; }
+      if (depth) return;   // Erinnerungen (VALARM) usw. überspringen
+      if (key === 'EXDATE') val.split(',').forEach(v => { const t = icsTime(v.trim(), params); if (t) cur.ex.push(t.d); });
+      else cur[key] = { v: val, p: params };
+    });
+    const ev = [], master = {};
+    raw.forEach(c => {
+      const st = (c.STATUS && c.STATUS.v || '').toUpperCase();
+      if (st === 'CANCELLED' || st === 'COMPLETED' || (c.COMPLETED && c.kind === 'VTODO')) return;
+      const n = icsText(c.SUMMARY && c.SUMMARY.v) || '(ohne Titel)';
+      if (c.kind === 'VTODO') {
+        const due = c.DUE ? icsTime(c.DUE.v, c.DUE.p) : c.DTSTART ? icsTime(c.DTSTART.v, c.DTSTART.p) : null;
+        if (due) ev.push({ s: due.d, e: due.d, n, t: due.t, k: 'a' });
+        return;
+      }
+      const a = c.DTSTART && icsTime(c.DTSTART.v, c.DTSTART.p); if (!a) return;
+      let e = a.d;
+      if (c.DTEND) {
+        const b = icsTime(c.DTEND.v, c.DTEND.p);
+        // Ende ist bei ganztägigen Terminen (und bei Terminen bis Mitternacht) der Folgetag
+        if (b && b.d > a.d) e = (!b.t || b.t === '00:00') ? addDays(b.d, -1) : b.d;
+      }
+      if (e < a.d) e = a.d;
+      const item = { s: a.d, e, n, t: a.t };
+      if (c['RECURRENCE-ID']) {   // geändertes Einzelvorkommen einer Serie: Serie an diesem Tag auslassen
+        const r = icsTime(c['RECURRENCE-ID'].v, c['RECURRENCE-ID'].p);
+        const uid = c.UID && c.UID.v; if (r && uid) (master[uid] = master[uid] || []).push(r.d);
+      }
+      if (c.RRULE && !c['RECURRENCE-ID']) {
+        const r = {}; c.RRULE.v.split(';').forEach(kv => { const [k, v] = kv.split('='); r[(k || '').toUpperCase()] = v || ''; });
+        const f = (r.FREQ || '').toUpperCase();
+        if (['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(f)) {
+          const rule = { f };
+          if (+r.INTERVAL > 1) rule.i = +r.INTERVAL;
+          if (+r.COUNT > 0) rule.c = +r.COUNT;
+          if (r.UNTIL) { const u = icsTime(r.UNTIL, ''); if (u) rule.u = u.d; }
+          if (r.BYDAY) rule.d = r.BYDAY.toUpperCase().split(',').filter(x => /^[+-]?\d{0,2}(MO|TU|WE|TH|FR|SA|SU)$/.test(x));
+          if (r.BYMONTHDAY) rule.m = r.BYMONTHDAY.split(',').map(Number).filter(x => x && Math.abs(x) <= 31);
+          if (r.BYMONTH) rule.b = r.BYMONTH.split(',').map(Number).filter(x => x >= 1 && x <= 12);
+          item.r = rule;
+        }
+        if (c.ex.length) item.x = c.ex.slice();
+        if (c.UID) item.uid = c.UID.v;
+      }
+      ev.push(item);
+    });
+    ev.forEach(it => { if (it.uid && master[it.uid]) it.x = (it.x || []).concat(master[it.uid]); delete it.uid; if (it.x && !it.x.length) delete it.x; });
+    return { name: name || fallbackName || 'Importierter Kalender', ev };
+  }
+  // Google Aufgaben aus Google Takeout (Tasks.json): je Aufgabenliste ein Kalender, nur offene Aufgaben mit Datum
+  function parseTasksJSON(obj, fallbackName) {
+    const lists = [];
+    const walk = (o, listName) => {
+      if (!o || typeof o !== 'object') return;
+      if (Array.isArray(o)) return o.forEach(x => walk(x, listName));
+      if (Array.isArray(o.items) && (o.kind === 'tasks#taskList' || (o.title && o.items.some(x => x && (x.due || x.kind === 'tasks#task'))))) {
+        const l = { name: o.title || listName || fallbackName || 'Aufgaben', ev: [] }; lists.push(l);
+        o.items.forEach(t => {
+          if (!t || t.deleted || String(t.status || '').toLowerCase() === 'completed' || t.completed) return;
+          const due = typeof t.due === 'string' && /^\d{4}-\d{2}-\d{2}/.test(t.due) ? t.due.slice(0, 10) : '';
+          if (due) l.ev.push({ s: due, e: due, n: String(t.title || '(ohne Titel)').replace(/\s+/g, ' ').trim(), t: '', k: 'a' });
+        });
+        return;
+      }
+      Object.keys(o).forEach(k => walk(o[k], listName));
+    };
+    walk(obj, fallbackName);
+    return lists;
+  }
+  // Vorkommen eines importierten Eintrags im Jahr y (mit Wiederholungen nach RRULE) → [{ from, to }]
+  function externInYear(ev, y) {
+    const y0 = iso(y, 1, 1), y1 = iso(y, 12, 31), dur = Math.max(0, diffDays(ev.s, ev.e || ev.s)), out = [];
+    const hit = s => { const e = addDays(s, dur); if (e >= y0 && s <= y1) out.push({ from: s, to: e }); };
+    const r = ev.r;
+    if (!r) { hit(ev.s); return out; }
+    const ex = new Set(ev.x || []), until = r.u || '9999-12-31', iv = Math.max(1, r.i || 1);
+    const sy = yearOf(ev.s), sm = +ev.s.slice(5, 7), sd = +ev.s.slice(8, 10);
+    const days = (r.d || []).map(x => { const m = /^([+-]?\d*)(\w\w)$/.exec(x); return { n: m[1] ? +m[1] : 0, w: ICS_DAYS[m[2]] }; });
+    const monthDates = (yy, mm) => {   // Kandidaten in einem Monat (MONTHLY / YEARLY mit BYMONTH)
+      const dim = daysInMonth(yy, mm), res = [];
+      if (days.length) days.forEach(({ n, w }) => {
+        const all = []; for (let d = 1; d <= dim; d++) if (dow(iso(yy, mm, d)) === w) all.push(d);
+        if (!n) all.forEach(d => res.push(d)); else { const d = n > 0 ? all[n - 1] : all[all.length + n]; if (d) res.push(d); }
+      });
+      else (r.m || [sd]).forEach(d => { const dd = d < 0 ? dim + d + 1 : d; if (dd >= 1 && dd <= dim) res.push(dd); });
+      return res.sort((a, b) => a - b).map(d => iso(yy, mm, d));
+    };
+    let n = 0;
+    for (let k = 0; k < 20000; k++) {
+      let cand = [];
+      if (r.f === 'DAILY') cand = [addDays(ev.s, k * iv)];
+      else if (r.f === 'WEEKLY') {
+        const ws = addDays(addDays(ev.s, -dow(ev.s)), k * 7 * iv);
+        const wd = days.length ? days.map(x => x.w) : [dow(ev.s)];
+        cand = wd.slice().sort((a, b) => a - b).map(w => addDays(ws, w));
+      } else if (r.f === 'MONTHLY') {
+        const t = sm - 1 + k * iv; cand = monthDates(sy + Math.floor(t / 12), t % 12 + 1);
+      } else {
+        const yy = sy + k * iv;
+        if (r.b || days.length) (r.b || [sm]).forEach(mm => cand = cand.concat(monthDates(yy, mm)));
+        else if (sd <= daysInMonth(yy, sm)) cand = [iso(yy, sm, sd)];
+      }
+      if (cand.length && cand[0] > until) break;
+      for (const c of cand) {
+        if (c < ev.s) continue;
+        if (c > until || (r.c && n >= r.c)) return out;
+        n++;
+        if (c > y1) return out;
+        if (!ex.has(c)) hit(c);
+      }
+      if (!cand.length && r.f === 'YEARLY' && sy + k * iv > y) break;
+    }
+    return out;
+  }
+
   // Tagestyp: Arbeitstag ja/nein (Wochentag-Einstellung, freie Feiertage, Termine mit Art des Tages)
   function workdayMap(y, prof, hols) {
     const map = {};
@@ -360,6 +503,23 @@
         }
       });
     });
+    // Importierte Kalender (z. B. Google): Termine an jedem Tag ihres Zeitraums, Aufgaben am Fälligkeitstag.
+    // Beides lässt sich getrennt ein- und ausblenden, jeder Kalender zusätzlich einzeln.
+    (prof.extern || []).forEach((cal, ci) => {
+      if (!cal || cal.on === false) return;
+      (cal.ev || []).forEach(ev => {
+        const task = ev.k === 'a';
+        if (task ? show.extAufgaben === false : show.extTermine === false) return;
+        externInYear(ev, y).forEach(r => {
+          let first = true;
+          for (let s = r.from < iso(y, 1, 1) ? iso(y, 1, 1) : r.from; s <= r.to; s = addDays(s, 1)) {
+            if (!days[s]) break;
+            add(s, 'mid', { type: task ? 'aufgabe' : 'extern', text: (task ? '» ' : '') + ev.n, name: ev.n, time: ev.t || '', from: r.from, to: r.to, cal: cal.name, ci, cont: !first });
+            first = false;
+          }
+        });
+      });
+    });
     if (show.mond !== false) moonPhases(y).forEach(m => { const d = days[m.date]; if (d) { d.moon = m; d.items.push({ type: 'mond', text: (m.full ? 'Vollmond' : 'Neumond') + ' ' + m.time + ' Uhr' }); } });
     if (show.kw !== false) Object.values(days).forEach(d => { if (dow(d.date) === 0 || d.date.endsWith('-01-01')) d.kw = isoWeek(d.date); });
     // Sonnenauf- und -untergang für jeden Tag (Ort aus den Einstellungen bzw. Landeshauptstadt)
@@ -414,6 +574,6 @@
 
   const api = { DAY, iso, parseISO, toISO, addDays, dow, diffDays, yearOf, daysInMonth, isLeap, WD, WD_LONG, MONTHS,
     FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, HOLIDAYS_BY_STATE, holidaysForState, easter, holidays, moonPhases, seasonJD, jdToLocal,
-    isoWeek, SONNE_ORTE, SONNE_HAUPTSTADT, sunPlace, sunTimes, dayLen, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
+    isoWeek, SONNE_ORTE, SONNE_HAUPTSTADT, sunPlace, sunTimes, dayLen, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, parseICS, parseTasksJSON, externInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

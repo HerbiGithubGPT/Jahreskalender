@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.60';
+  const APP_VERSION = '1.0.61';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -14,7 +14,7 @@
   const FERIEN_KURZ = { Winterferien: 'Winter', Osterferien: 'Ostern', Pfingstferien: 'Pfingsten', Sommerferien: 'Sommer', Herbstferien: 'Herbst', Weihnachtsferien: 'Weihnachten' };
   const DEFAULT_COLORS = { sat: '#d6e4f5', sun: '#8eb4e3', holiday: '#e6b8b7', ferien: '#92d899' };
   const SHOW_LABELS = { feiertage: 'Fest-, Feier- und Gedenktage', ferien: 'Schulferien', geburtstage: 'Geburtstage', jahreszeiten: 'Jahreszeiten, Sommerzeit',
-    kw: 'Kalenderwochen', sonne: 'Sonnenauf- und -untergang', mond: 'Mondphasen', termine: 'Termine', abwesenheit: 'Abwesenheit (Urlaub, krank …)',
+    kw: 'Kalenderwochen', sonne: 'Sonnenauf- und -untergang', mond: 'Mondphasen', termine: 'Termine', extTermine: 'Termine aus dem Google-Kalender (Import)', extAufgaben: 'Aufgaben aus Google (Import)', abwesenheit: 'Abwesenheit (Urlaub, krank …)',
     absLuecke: 'Abwesenheitsbalken an freien Tagen unterbrechen', ferLuecke: 'Ferienbalken an freien Tagen unterbrechen' };
 
   // ---------------------------------------------------------------- Daten
@@ -52,6 +52,10 @@
       p.termine = (Array.isArray(p.termine) ? p.termine : []).filter(t => t && isD(t.from))
         .map(t => Object.assign(t, { name: str(t.name) || '?', short: str(t.short), to: isD(t.to) && t.to >= t.from ? t.to : t.from,
           repeat: t.repeat === 'jährlich' ? 'jährlich' : 'nie', art: ['Nur Termin', 'freier Tag', 'Arbeitstag'].includes(t.art) ? t.art : 'Nur Termin' }));
+      // Importierte Kalender (Google & Co.): nur gültige Einträge behalten
+      p.extern = (Array.isArray(p.extern) ? p.extern : []).filter(c => c && typeof c === 'object' && Array.isArray(c.ev)).map(c => ({
+        id: str(c.id) || 'x' + Math.random().toString(36).slice(2, 8), name: str(c.name) || 'Importierter Kalender', at: str(c.at), on: c.on !== false,
+        ev: c.ev.filter(e => e && isD(e.s)).map(e => Object.assign(e, { n: str(e.n) || '(ohne Titel)', e: isD(e.e) && e.e >= e.s ? e.e : e.s })) }));
       p.persons = (Array.isArray(p.persons) ? p.persons : []).filter(pp => pp && typeof pp === 'object').slice(0, 8);
       p.persons.forEach(pp => {
         pp.name = str(pp.name) || '?';
@@ -244,11 +248,19 @@
     if (wd === 5 || !p.weekdays[wd]) return 'sat';
     return '';
   }
+  // Schnellschalter für importierte Termine und Aufgaben (nur sichtbar, wenn etwas importiert wurde)
+  function extToggles(p) {
+    const ev = [].concat(...(p.extern || []).map(c => c.ev));
+    const hasT = ev.some(e => e.k !== 'a'), hasA = ev.some(e => e.k === 'a');
+    if (!hasT && !hasA) return '';
+    const b = (key, label, tip) => `<button data-ext="${key}" class="${p.show[key] !== false ? 'on' : ''}" title="${tip}" aria-pressed="${p.show[key] !== false}">${label}</button>`;
+    return `<div class="seg extSeg">${hasT ? b('extTermine', '📅 Google', 'Importierte Google-Termine ein- oder ausblenden') : ''}${hasA ? b('extAufgaben', '» Aufgaben', 'Importierte Aufgaben ein- oder ausblenden') : ''}</div>`;
+  }
   function renderKalender() {
     const p = prof(), y = data.year;
     const absMany = Y.stats.filter(st => st.entries.some(e => e.inYear)).length > 4;   // viele Personen: schmalere Balken
     const head = `<div class="kalTools">
-      <div class="seg"><button data-view="jahr" class="${ui.view === 'jahr' ? 'on' : ''}">Jahr</button><button data-view="monat" class="${ui.view === 'monat' ? 'on' : ''}">Monat</button>${p.show.sonne !== false ? `<button data-view="sonne" class="${ui.view === 'sonne' ? 'on' : ''}" title="Sonnenauf- und -untergang als Jahresliste">☀ Sonne</button>` : ''}</div>
+      <div class="seg"><button data-view="jahr" class="${ui.view === 'jahr' ? 'on' : ''}">Jahr</button><button data-view="monat" class="${ui.view === 'monat' ? 'on' : ''}">Monat</button>${p.show.sonne !== false ? `<button data-view="sonne" class="${ui.view === 'sonne' ? 'on' : ''}" title="Sonnenauf- und -untergang als Jahresliste">☀ Sonne</button>` : ''}</div>${extToggles(p)}
       <span class="info">${Y.workdays} Arbeitstage · ${Y.freedays} freie Tage</span></div>`;
     let body = '';
     if (ui.view === 'sonne' && p.show.sonne === false) ui.view = 'jahr';
@@ -315,7 +327,8 @@
       $('#fhEdit').onclick = () => { ui.tab = 'eingaben'; ui.sub = 'ferien'; saveUI(); render(); window.scrollTo(0, 0); };
     }
     if ($('#bkNow')) { $('#bkNow').onclick = exportData; $('#bkLater').onclick = () => { backup.snooze = Date.now() + 7 * 864e5; store(KEY_BACKUP, backup); render(); }; }
-    $$('.seg button').forEach(b => b.onclick = () => { ui.view = b.dataset.view; saveUI(); render(); });
+    $$('.seg button[data-view]').forEach(b => b.onclick = () => { ui.view = b.dataset.view; saveUI(); render(); });
+    $$('[data-ext]').forEach(b => b.onclick = () => { const k = b.dataset.ext; p.show[k] = p.show[k] === false; commit(p.show[k] ? 'Eingeblendet.' : 'Ausgeblendet.'); });
     if ($('#sunOrt')) $('#sunOrt').onclick = e => { e.preventDefault(); ui.tab = 'einstellungen'; saveUI(); render(); setTimeout(() => { const c = $('#sunCard'); if (c) c.scrollIntoView({ block: 'start' }); }, 50); };
     $$('.sunTab td[data-d]').forEach(td => td.onclick = () => dayDialog(td.dataset.d));
     if ($('#mPrev')) {
@@ -397,9 +410,96 @@
     return `<div class="kalFoot">
       ${p.show.ferien !== false ? `<div class="ferTab"><h3>Schulferien ${esc(C.BUNDESLAENDER[p.bundesland] || '')} ${data.year}</h3><div class="ferGrid">${fer}</div></div>` : ''}
       <div class="leg">${(p.legend || []).filter(Boolean).map(l => `<div>${esc(l)}</div>`).join('')}${pers ? `<div>${pers}</div>` : ''}
-      <div class="small">* = arbeitsfreier Feiertag · ● Neumond · ○ Vollmond${p.show.sonne !== false ? ' · ↑ Sonnenaufgang ↓ Sonnenuntergang (' + esc(C.sunPlace(p).name) + ')' : ''} · Tag antippen für Details</div></div></div>`;
+      <div class="small">${Y.workdays} Arbeitstage · ${Y.freedays} freie Tage · * = arbeitsfreier Feiertag · ● Neumond · ○ Vollmond${p.show.sonne !== false ? ' · ↑ Sonnenaufgang ↓ Sonnenuntergang (' + esc(C.sunPlace(p).name) + ')' : ''} · Tag antippen für Details</div></div></div>`;
   }
   // ---------------------------------------------------------------- Ort für die Sonnenzeiten (Einstellungen)
+  // ---------------------------------------------------------------- Import aus dem Google-Kalender (Datei, bleibt auf dem Gerät)
+  function extCard(p) {
+    const list = (p.extern || []).map((c, i) => {
+      const nA = c.ev.filter(e => e.k === 'a').length, nT = c.ev.length - nA;
+      const what = [nT ? nT + (nT === 1 ? ' Termin' : ' Termine') : '', nA ? nA + (nA === 1 ? ' Aufgabe' : ' Aufgaben') : ''].filter(Boolean).join(', ') || 'keine Einträge';
+      return `<li><label class="chk"><input type="checkbox" data-extOn="${i}"${c.on !== false ? ' checked' : ''}><span><b>${esc(c.name)}</b> <small>${what}${c.at ? ' · importiert am ' + esc(new Date(c.at).toLocaleDateString('de-DE')) : ''}</small></span></label>
+        <button class="btn sm danger" data-extDel="${i}" aria-label="${esc(c.name)} entfernen">Entfernen</button></li>`;
+    }).join('');
+    return `<section class="card" id="extCard"><h3>📅 Google-Kalender und Aufgaben${isPro() ? '' : proTag}</h3>
+      <p class="small">Lade deine Termine aus dem Google-Kalender als Datei herunter und lies sie hier ein. Sie erscheinen im Kalender und im PDF und lassen sich jederzeit ein- und ausblenden – oben im Kalender mit <b>📅 Google</b> und <b>» Aufgaben</b> oder hier für jeden Kalender einzeln. Deine eigenen Einträge bleiben unverändert. Die Daten bleiben auf diesem Gerät.</p>
+      <details class="small"><summary><b>So bekommst du die Datei</b></summary>
+        <p><b>Termine:</b> Am Computer <b>calendar.google.com</b> öffnen → Zahnrad ⚙ oben rechts → <b>Einstellungen</b> → links <b>„Importieren &amp; Exportieren“</b> → <b>„Exportieren“</b>. Die ZIP-Datei musst du nicht entpacken.</p>
+        <p><b>Aufgaben:</b> <b>takeout.google.com</b> → „Alle Auswahl aufheben“ → nur <b>„Tasks“</b> anhaken → „Nächster Schritt“ → „Export erstellen“. Die heruntergeladene ZIP-Datei hier einlesen. Übernommen werden offene Aufgaben mit Datum.</p>
+        <p>Nach Änderungen im Google-Kalender einfach neu exportieren und wieder einlesen: Ein Kalender mit gleichem Namen wird dabei ersetzt, es entstehen keine doppelten Einträge.</p></details>
+      ${list ? `<ul class="extList">${list}</ul>` : ''}
+      <div class="btnrow"><button class="btn primary" id="extImp">Datei einlesen (.zip, .ics, .json)</button>
+        <input type="file" id="extFile" accept=".ics,.zip,.json,text/calendar,application/zip,application/json" multiple hidden></div></section>`;
+  }
+  function extCardEvents(p) {
+    $('#extImp').onclick = () => isPro() ? $('#extFile').click() : proDialog('Der Import aus dem Google-Kalender');
+    $('#extFile').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) importExtern(f); };
+    $$('[data-extOn]').forEach(c => c.onchange = () => { p.extern[+c.dataset.exton].on = c.checked; commit(c.checked ? 'Kalender eingeblendet.' : 'Kalender ausgeblendet.'); });
+    $$('[data-extDel]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.extdel, c = p.extern[i];
+      if (!confirmBox('„' + c.name + '“ mit ' + c.ev.length + ' Einträgen aus dem Jahreskalender entfernen?\nIm Google-Kalender bleibt alles erhalten.')) return;
+      p.extern.splice(i, 1); commit('Kalender entfernt.');
+    });
+  }
+  // ZIP-Datei (Google-Export, Google Takeout) ohne Zusatzprogramm entpacken: liefert [{ name, text }] der .ics- und .json-Dateien
+  async function unzipTexts(buf) {
+    const v = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder('utf-8');
+    let eocd = -1;
+    for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('Die ZIP-Datei ist beschädigt.');
+    const n = v.getUint16(eocd + 10, true); let p = v.getUint32(eocd + 16, true);
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      if (v.getUint32(p, true) !== 0x02014b50) break;
+      const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), off = v.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+      p += 46 + nl + xl + cl;
+      if (!/\.(ics|json)$/i.test(name)) continue;
+      const start = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true), data = u8.subarray(start, start + csize);
+      let bytes;
+      if (method === 0) bytes = data;
+      else if (method === 8) {
+        if (typeof DecompressionStream === 'undefined') throw new Error('Dieser Browser kann keine ZIP-Dateien öffnen. Bitte die ZIP-Datei entpacken und die .ics-Dateien einlesen.');
+        bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      } else continue;
+      out.push({ name: name.split('/').pop(), text: dec.decode(bytes) });
+    }
+    return out;
+  }
+  async function importExtern(files) {
+    try {
+      const texts = [];
+      for (const f of files) {
+        if (/\.zip$/i.test(f.name) || f.type === 'application/zip') texts.push(...await unzipTexts(await f.arrayBuffer()));
+        else texts.push({ name: f.name, text: await f.text() });
+      }
+      const cals = [];
+      texts.forEach(t => {
+        const base = t.name.replace(/\.(ics|json)$/i, '').replace(/_[^_]*@.*$/, '').replace(/_/g, ' ').trim();
+        if (/^\s*BEGIN:VCALENDAR/i.test(t.text)) cals.push(C.parseICS(t.text, base));
+        else if (/\.json$/i.test(t.name)) { try { cals.push(...C.parseTasksJSON(JSON.parse(t.text), base)); } catch (e) { /* keine Aufgabendatei */ } }
+      });
+      if (!cals.length) throw new Error('In der Datei wurden keine Kalender oder Aufgaben gefunden.');
+      // Alte, längst vergangene Einzeltermine weglassen (Speicherplatz); Serien und Jahrestage bleiben
+      const keep = (new Date().getFullYear() - 1) + '-01-01';
+      const p = prof(); p.extern = p.extern || [];
+      const own = new Set((p.termine || []).map(t => t.from + '|' + (t.name || '').toLowerCase()));
+      let nT = 0, nA = 0, nOld = 0;
+      cals.forEach(c => {
+        c.ev = c.ev.filter(e => {
+          if ((e.r ? (e.r.u || '9999') : e.e) < keep) { nOld++; return false; }
+          return !own.has(e.s + '|' + e.n.toLowerCase());   // schon als eigener Termin eingetragen
+        });
+        c.ev.forEach(e => e.k === 'a' ? nA++ : nT++);
+        const old = p.extern.findIndex(x => x.name === c.name);
+        const entry = { id: old >= 0 ? p.extern[old].id : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: c.name, at: new Date().toISOString(), on: old >= 0 ? p.extern[old].on : true, ev: c.ev };
+        if (old >= 0) p.extern[old] = entry; else p.extern.push(entry);
+      });
+      if (nT) p.show.extTermine = true;
+      if (nA) p.show.extAufgaben = true;
+      commit(cals.length + (cals.length === 1 ? ' Kalender' : ' Kalender') + ' eingelesen: ' + nT + ' Termine, ' + nA + ' Aufgaben' + (nOld ? ' (' + nOld + ' alte vor ' + (+keep.slice(0, 4)) + ' weggelassen)' : '') + '.');
+    } catch (e) { toast('Import nicht möglich: ' + e.message, true); }
+  }
   function sunCard(p) {
     const pl = C.sunPlace(p), haupt = C.SONNE_HAUPTSTADT[p.bundesland] || 'Düsseldorf';
     const inList = p.sonnenOrt && C.SONNE_ORTE[p.sonnenOrt.name] && +p.sonnenOrt.lat === C.SONNE_ORTE[p.sonnenOrt.name][0] && +p.sonnenOrt.lon === C.SONNE_ORTE[p.sonnenOrt.name][1];
@@ -452,7 +552,8 @@
     const edBtn = (key, label) => `<button class="btn sm edBtn" data-ed="${key}" aria-label="${esc(label)} ändern">✏️ Ändern</button>`;
     const li = (cls, html, key, label) => `<li class="${cls}${key ? ' ed' : ''}"><span class="dl">${html}</span>${key ? edBtn(key, label) : ''}</li>`;
     const rows = d.items.map(it => {
-      const html = esc(lineText(it)) + (it.type === 'geburtstag' && it.age > 0 ? ` <small>(* ${dateDE(it.born)})</small>` : '') + (it.type === 'termin' && it.from !== it.to ? ` <small>${dateDE(it.from)} – ${dateDE(it.to)}</small>` : '');
+      const html = esc(lineText(it)) + (it.type === 'geburtstag' && it.age > 0 ? ` <small>(* ${dateDE(it.born)})</small>` : '') + (it.type === 'termin' && it.from !== it.to ? ` <small>${dateDE(it.from)} – ${dateDE(it.to)}</small>` : '')
+        + (it.type === 'extern' || it.type === 'aufgabe' ? ` <small>${it.time ? it.time + ' Uhr · ' : ''}${it.from !== it.to ? dateDE(it.from) + ' – ' + dateDE(it.to) + ' · ' : ''}${it.type === 'aufgabe' ? 'Aufgabe · ' : ''}${esc(it.cal)}</small>` : '');
       const key = it.type === 'geburtstag' && it.bi != null ? 'g' + it.bi : it.type === 'termin' && it.ti != null ? 't' + it.ti : '';
       return li(it.type, html, key, it.name || it.text);
     })
@@ -759,6 +860,7 @@
           <select id="blSel2">${Object.entries(C.BUNDESLAENDER).map(([k, v]) => `<option value="${k}"${k === p.bundesland ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
         <p class="small">Beim Wechsel des Bundeslands werden die <b>Schulferien</b> und die <b>gesetzlichen Feiertage</b> automatisch angepasst. Heiligabend, Silvester und Rosenmontag bleiben, wie du sie eingestellt hast. Wechselst du zurück, gilt wieder deine frühere Auswahl für dieses Bundesland.</p></section>
       ${sunCard(p)}
+      ${extCard(p)}
       <section class="card"><h3>Arbeitstage</h3><div class="chks c4">${wd}</div></section>
       <section class="card"><h3>Farben${pro ? '' : proTag}</h3><div class="chks c4">${col}</div>${proHint('Eigene Farben')}</section>
       <section class="card"><h3>Abwesenheitsgründe</h3><p class="small">Der erste Grund wird vom Urlaubsanspruch abgezogen. Umbenennen ändert auch die vorhandenen Einträge.</p>
@@ -781,6 +883,7 @@
     // Bundesland wählen: Schulferien und gesetzliche Feiertage werden direkt umgestellt
     $('#blSel2').onchange = e => changeBundesland(e.target.value);
     sunCardEvents(p);
+    extCardEvents(p);
     $$('[data-wd]').forEach(c => c.onchange = () => { p.weekdays[+c.dataset.wd] = c.checked; commit(); });
     $$('[data-col]').forEach(c => c.onchange = () => { p.colors[c.dataset.col] = c.value; commit(); });
     $$('[data-reason]').forEach(c => c.onchange = () => {
@@ -923,6 +1026,7 @@
     ['💬', 'Kommentare im PDF', 'Maus über einen Abwesenheits- oder Ferienbalken: Name, Anlass, Anzahl Tage, Urlaubstage und Zeitraum erscheinen.'],
     ['🌙', 'Mond, Jahreszeiten, KW', 'Mondphasen, Jahreszeitenbeginn mit Uhrzeit, Sommerzeit und Kalenderwochen – alles berechnet.'],
     ['☀️', 'Sonnenauf- und -untergang', 'Für jeden Tag an deinem Ort, im Kalender, im PDF und als Jahresliste.'],
+    ['📅', 'Google-Kalender einlesen', 'Termine und Aufgaben aus Google übernehmen und mit einem Klick ein- und ausblenden.'],
     ['👥', 'Mehrere Profile', 'Z. B. ein privater und ein öffentlicher Kalender mit eigenen Einträgen und Einstellungen.'],
     ['📴', 'Funktioniert offline', 'Einmal geöffnet, läuft die App auch ohne Internet. Deine Daten bleiben auf deinem Gerät.']
   ];
@@ -966,6 +1070,7 @@
         <details><summary>✏️ Eingaben</summary>
           <p><b>Geburtstage:</b> Name und Geburtsdatum mit Jahr – das Alter wird jedes Jahr neu berechnet. Mit „Kurzname“ legst du fest, was im Kalender steht.</p>
           <p><b>Termine:</b> einmalig oder jährlich, auch über mehrere Tage (z. B. „Ramadan“ oder eine Messe). Die Art „freier Tag“ macht z. B. Brückentage arbeitsfrei, „Arbeitstag“ das Gegenteil.</p>
+          <p><b>Google-Kalender und Aufgaben:</b> Unter Einstellungen → „📅 Google-Kalender und Aufgaben“ liest du die Export-Datei aus dem Google-Kalender (ZIP oder .ics) und deine Google-Aufgaben aus Google Takeout ein. Die Termine stehen dann im Kalender und im PDF, Aufgaben mit » davor. Mit den Knöpfen <b>📅 Google</b> und <b>» Aufgaben</b> oben im Kalender blendest du sie mit einem Klick ein und aus, in den Einstellungen auch jeden Kalender einzeln. Uhrzeit und Kalendername stehen im Tagesfenster. Neu einlesen ersetzt den gleichnamigen Kalender, so entstehen keine doppelten Einträge.</p>
           <p><b>Abwesenheit:</b> Personen mit Farbe und Urlaubsanspruch anlegen, dann Zeiträume mit Grund (Urlaub, Gleittage, Sonderurlaub, Krank) und optional einem Kommentar wie „Dubai“ eintragen.</p>
           <p><b>Schulferien:</b> sind für alle Bundesländer mitgeliefert und werden für fehlende Jahre automatisch aus dem Internet geladen. Hier kannst du sie prüfen, nachladen oder von Hand ändern.</p>
           <p>Sortieren kannst du nach Datum (Jahr, Monat, Tag), nach Tag im Jahr oder nach Name. Das Suchfeld filtert die Liste („3 von 12 Einträgen“).</p>

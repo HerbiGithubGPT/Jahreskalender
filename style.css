@@ -44,7 +44,7 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .tabTools .seg button { padding: 5px 12px; } .tabTools .btn { padding: 5px 12px; }
 .kalTools .info { color: var(--muted); font-size: 13px; margin-right: auto; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
-.seg button { font: inherit; border: 0; background: none; padding: 7px 14px; cursor: pointer; }
+.seg button { font: inherit; border: 0; background: none; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
 .seg button.on { background: var(--blue2); color: #fff; }
 .kalTitle { margin: 4px 0 6px; font-size: 20px; }
 .yearWrap { overflow-x: auto; background: #fff; border: 1px solid #000; }
@@ -105,6 +105,14 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .it { font-size: 14px; }
 .it.feiertag, .it.gedenktag { color: #8a2b2b; }
 .it.geburtstag { color: #1f4e79; }
+.it.extern, .dayList li.extern { color: #2e5e8c; }
+.it.aufgabe, .dayList li.aufgabe { color: #7a5200; }
+.extSeg button { padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+.extSeg button:not(.on) { color: var(--muted); text-decoration: line-through; }
+.extList { list-style: none; padding: 0; margin: 10px 0; }
+.extList li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.extList li .chk { flex: 1; margin: 0; }
+#extCard details { margin: 6px 0; } #extCard details p { margin: 6px 0; }
 .it.jahreszeit, .it.mond, .it.ferit { color: var(--muted); font-size: 13px; }
 .absit { display: flex; align-items: center; gap: 6px; }
 .absit i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 6px; }
@@ -263,3 +271,5 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
 .sunTab td .st b { font-weight: 700; color: #888; text-align: center; }
 .sunTab td .st span { color: #333; white-space: nowrap; }
 .sunTab td .st span.len { grid-column: 2 / span 3; }
+/* Wenig Platz in der Reiterzeile: die Zahl der Arbeitstage ausblenden (steht auch unter dem Kalender) */
+@media (max-width: 1300px) { .tabTools .kalTools .info { display: none; } }
