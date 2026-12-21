@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.62';
+  const APP_VERSION = '1.0.63';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -493,8 +493,9 @@
           if ((e.r ? (e.r.u || '9999') : e.e) < keep) { nOld++; return false; }
           return !own.has(e.s + '|' + e.n.toLowerCase());   // schon als eigener Termin eingetragen
         });
-        names.add(c.name);
         const old = p.extern.findIndex(x => x.name === c.name);
+        if (!c.ev.length) { if (old >= 0) p.extern.splice(old, 1); return; }   // leere Listen nicht anzeigen
+        names.add(c.name);
         const entry = { id: old >= 0 ? p.extern[old].id : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: c.name, at: new Date().toISOString(), on: old >= 0 ? p.extern[old].on : true, ev: c.ev };
         if (old >= 0) p.extern[old] = entry; else p.extern.push(entry);
       });

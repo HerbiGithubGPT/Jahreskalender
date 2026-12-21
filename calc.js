@@ -355,22 +355,61 @@
     ev.forEach(it => { if (it.uid && master[it.uid]) it.x = (it.x || []).concat(master[it.uid]); delete it.uid; if (it.x && !it.x.length) delete it.x; });
     return { name: name || fallbackName || 'Importierter Kalender', ev };
   }
-  // Google Aufgaben aus Google Takeout (Tasks.json): je Aufgabenliste ein Kalender, nur offene Aufgaben mit Datum
+  // Google Aufgaben aus Google Takeout (Tasks.json): je Aufgabenliste ein Kalender, nur offene Aufgaben mit Datum.
+  // Google speichert das Datum als „due“ oder (neuer) als „scheduled_time“ mit Uhrzeit in UTC.
+  // Wiederkehrende Aufgaben (z. B. täglich) haben eine gemeinsame task_recurrence_id, aber keine Regel:
+  // Der Abstand wird aus den bisherigen Vorkommen ermittelt und ab der nächsten offenen Aufgabe fortgeschrieben.
+  function taskWhen(t) {
+    let v = typeof t.due === 'string' ? t.due : '';
+    if (!v && Array.isArray(t.scheduled_time) && t.scheduled_time.length) {
+      const c = t.scheduled_time.find(x => x && x.current) || t.scheduled_time[0];
+      v = c && typeof c.start === 'string' ? c.start : '';
+    }
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(v);
+    if (!m) return null;
+    if (!m[4] || (/T00:00:00(\.0+)?Z$/.test(v) && t.due)) return { d: m[1] + '-' + m[2] + '-' + m[3], t: '' };   // reines Datum
+    return icsTime(m[1] + m[2] + m[3] + 'T' + m[4] + m[5] + '00' + (/Z$/.test(v) ? 'Z' : ''), '');
+  }
+  function taskRule(dates) {   // dates: sortierte, eindeutige Tage einer Serie
+    if (dates.length < 2) return null;
+    const cnt = {}; for (let i = 1; i < dates.length; i++) { const g = diffDays(dates[i - 1], dates[i]); cnt[g] = (cnt[g] || 0) + 1; }
+    const g = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a - b)[0];
+    if (g >= 1 && g <= 6) return g === 1 ? { f: 'DAILY' } : { f: 'DAILY', i: g };
+    if (g % 7 === 0 && g <= 28) return g === 7 ? { f: 'WEEKLY' } : { f: 'WEEKLY', i: g / 7 };
+    if (g >= 28 && g <= 31) return { f: 'MONTHLY' };
+    if (g >= 59 && g <= 62) return { f: 'MONTHLY', i: 2 };
+    if (g >= 89 && g <= 92) return { f: 'MONTHLY', i: 3 };
+    if (g >= 181 && g <= 184) return { f: 'MONTHLY', i: 6 };
+    if (g >= 364 && g <= 366) return { f: 'YEARLY' };
+    return null;
+  }
   function parseTasksJSON(obj, fallbackName) {
     const lists = [];
     const walk = (o, listName) => {
       if (!o || typeof o !== 'object') return;
       if (Array.isArray(o)) return o.forEach(x => walk(x, listName));
-      if (Array.isArray(o.items) && (o.kind === 'tasks#taskList' || (o.title && o.items.some(x => x && (x.due || x.kind === 'tasks#task'))))) {
+      if (Array.isArray(o.items) && (o.kind === 'tasks#taskList' || (o.title && o.items.some(x => x && (x.due || x.scheduled_time || x.kind === 'tasks#task'))))) {
         const l = { name: o.title || listName || fallbackName || 'Aufgaben', ev: [] }; lists.push(l);
+        const series = {};
         o.items.forEach(t => {
-          if (!t || t.deleted || String(t.status || '').toLowerCase() === 'completed' || t.completed) return;
-          const due = typeof t.due === 'string' && /^\d{4}-\d{2}-\d{2}/.test(t.due) ? t.due.slice(0, 10) : '';
-          if (due) l.ev.push({ s: due, e: due, n: noEmoji(t.title || '').replace(/\s+/g, ' ').trim() || '(ohne Titel)', t: '', k: 'a' });
+          if (!t || t.deleted) return;
+          const w = taskWhen(t); if (!w) return;
+          const open = String(t.status || '').toLowerCase() !== 'completed' && !t.completed;
+          const n = noEmoji(t.title || '').replace(/\s+/g, ' ').trim() || '(ohne Titel)';
+          if (t.task_recurrence_id) { (series[t.task_recurrence_id] = series[t.task_recurrence_id] || []).push({ w, open, n }); return; }
+          if (open) l.ev.push({ s: w.d, e: w.d, n, t: w.t, k: 'a' });
         });
-        return;
+        Object.values(series).forEach(v => {
+          const open = v.filter(x => x.open).sort((a, b) => a.w.d < b.w.d ? -1 : 1);
+          if (!open.length) return;                       // Serie beendet bzw. alles erledigt
+          const last = open[open.length - 1];             // nächste offene Aufgabe = Startpunkt
+          const rule = taskRule([...new Set(v.map(x => x.w.d))].sort());
+          const ev = { s: last.w.d, e: last.w.d, n: last.n, t: last.w.t, k: 'a' };
+          if (rule) ev.r = rule;
+          l.ev.push(ev);
+        });
       }
-      Object.keys(o).forEach(k => walk(o[k], listName));
+      else Object.keys(o).forEach(k => walk(o[k], listName));
     };
     walk(obj, fallbackName);
     return lists;
