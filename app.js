@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.61';
+  const APP_VERSION = '1.0.62';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -417,7 +417,7 @@
   function extCard(p) {
     const list = (p.extern || []).map((c, i) => {
       const nA = c.ev.filter(e => e.k === 'a').length, nT = c.ev.length - nA;
-      const what = [nT ? nT + (nT === 1 ? ' Termin' : ' Termine') : '', nA ? nA + (nA === 1 ? ' Aufgabe' : ' Aufgaben') : ''].filter(Boolean).join(', ') || 'keine Einträge';
+      const what = [nT ? nT + (nT === 1 ? ' Termin' : ' Termine') : '', nA ? nA + (nA === 1 ? ' Aufgabe' : ' Aufgaben') : ''].filter(Boolean).join(', ') || 'keine aktuellen Einträge (nur ältere)';
       return `<li><label class="chk"><input type="checkbox" data-extOn="${i}"${c.on !== false ? ' checked' : ''}><span><b>${esc(c.name)}</b> <small>${what}${c.at ? ' · importiert am ' + esc(new Date(c.at).toLocaleDateString('de-DE')) : ''}</small></span></label>
         <button class="btn sm danger" data-extDel="${i}" aria-label="${esc(c.name)} entfernen">Entfernen</button></li>`;
     }).join('');
@@ -476,7 +476,9 @@
       const cals = [];
       texts.forEach(t => {
         const base = t.name.replace(/\.(ics|json)$/i, '').replace(/_[^_]*@.*$/, '').replace(/_/g, ' ').trim();
-        if (/^\s*BEGIN:VCALENDAR/i.test(t.text)) cals.push(C.parseICS(t.text, base));
+        // Name aus dem Dateinamen: Google gibt dem Geburtstagskalender denselben inneren Namen wie dem Hauptkalender
+        const nice = base === 'Birthdays' ? 'Geburtstage (Google)' : base;
+        if (/^\s*BEGIN:VCALENDAR/i.test(t.text)) { const c = C.parseICS(t.text, nice); if (nice) c.name = nice; cals.push(c); }
         else if (/\.json$/i.test(t.name)) { try { cals.push(...C.parseTasksJSON(JSON.parse(t.text), base)); } catch (e) { /* keine Aufgabendatei */ } }
       });
       if (!cals.length) throw new Error('In der Datei wurden keine Kalender oder Aufgaben gefunden.');
@@ -485,19 +487,23 @@
       const p = prof(); p.extern = p.extern || [];
       const own = new Set((p.termine || []).map(t => t.from + '|' + (t.name || '').toLowerCase()));
       let nT = 0, nA = 0, nOld = 0;
+      const names = new Set();
       cals.forEach(c => {
         c.ev = c.ev.filter(e => {
           if ((e.r ? (e.r.u || '9999') : e.e) < keep) { nOld++; return false; }
           return !own.has(e.s + '|' + e.n.toLowerCase());   // schon als eigener Termin eingetragen
         });
-        c.ev.forEach(e => e.k === 'a' ? nA++ : nT++);
+        names.add(c.name);
         const old = p.extern.findIndex(x => x.name === c.name);
         const entry = { id: old >= 0 ? p.extern[old].id : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: c.name, at: new Date().toISOString(), on: old >= 0 ? p.extern[old].on : true, ev: c.ev };
         if (old >= 0) p.extern[old] = entry; else p.extern.push(entry);
       });
+      // Gezählt wird, was am Ende da ist (gleichnamige Kalender aus zwei Dateien zählen nur einmal)
+      p.extern.filter(c => names.has(c.name)).forEach(c => c.ev.forEach(e => e.k === 'a' ? nA++ : nT++));
+      const noTasks = !nA && files.some(f => /takeout/i.test(f.name)) ? ' Aufgaben waren nicht in der Takeout-Datei – dort „Tasks“ anhaken.' : '';
       if (nT) p.show.extTermine = true;
       if (nA) p.show.extAufgaben = true;
-      commit(cals.length + (cals.length === 1 ? ' Kalender' : ' Kalender') + ' eingelesen: ' + nT + ' Termine, ' + nA + ' Aufgaben' + (nOld ? ' (' + nOld + ' alte vor ' + (+keep.slice(0, 4)) + ' weggelassen)' : '') + '.');
+      commit(names.size + ' Kalender eingelesen: ' + nT + ' Termine, ' + nA + ' Aufgaben' + (nOld ? ' (alte Einträge vor ' + (+keep.slice(0, 4)) + ' weggelassen)' : '') + '.' + noTasks);
     } catch (e) { toast('Import nicht möglich: ' + e.message, true); }
   }
   function sunCard(p) {

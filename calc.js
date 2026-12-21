@@ -293,7 +293,9 @@
     }
     return { d: m[1] + '-' + m[2] + '-' + m[3], t: m[4] + ':' + m[5] };
   }
-  const icsText = v => String(v || '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').replace(/\s+/g, ' ').trim();
+  // Emojis entfernen: die PDF-Schrift kennt sie nicht (statt 😥 stünde dort Zeichensalat)
+  const noEmoji = v => String(v || '').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{FE0E}\u{200D}\u{20E3}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]/gu, '');
+  const icsText = v => noEmoji(String(v || '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1')).replace(/\s+/g, ' ').trim();
   function parseICS(text, fallbackName) {
     const lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
     let name = '', cur = null, depth = 0;
@@ -364,7 +366,7 @@
         o.items.forEach(t => {
           if (!t || t.deleted || String(t.status || '').toLowerCase() === 'completed' || t.completed) return;
           const due = typeof t.due === 'string' && /^\d{4}-\d{2}-\d{2}/.test(t.due) ? t.due.slice(0, 10) : '';
-          if (due) l.ev.push({ s: due, e: due, n: String(t.title || '(ohne Titel)').replace(/\s+/g, ' ').trim(), t: '', k: 'a' });
+          if (due) l.ev.push({ s: due, e: due, n: noEmoji(t.title || '').replace(/\s+/g, ' ').trim() || '(ohne Titel)', t: '', k: 'a' });
         });
         return;
       }
