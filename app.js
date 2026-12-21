@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.64';
+  const APP_VERSION = '1.0.65';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -672,9 +672,20 @@
       if (C.diffDays(v.from, to) > 366) return 'Ein Termin darf höchstens ein Jahr dauern.';
       if (v.repeat === 'jährlich' && to >= v.from.replace(/^\d{4}/, y => +y + 1))
         return 'Ein jährlicher Termin muss vor dem gleichen Tag im Folgejahr enden, sonst überschneiden sich die Wiederholungen.';
-      const o = { name: v.name, from: v.from, to, short: v.short, repeat: v.repeat, art: v.art };
+      // Kurzbezeichnung: war sie bisher gleich der Bezeichnung und wurde nur die Bezeichnung geändert,
+      // folgt sie der neuen Bezeichnung (sonst bliebe im Kalender der alte Text stehen)
+      let short = (v.short || '').trim();
+      if (short && (short === v.name.trim() || (short === (t.name || '').trim() && v.name.trim() !== short))) short = '';
+      const o = { name: v.name, from: v.from, to, short, repeat: v.repeat, art: v.art };
       if (i >= 0) p.termine[i] = o; else p.termine.push(o); commit('Gespeichert.');
     }, i >= 0 ? { label: 'Löschen', onClick: () => { const bf = JSON.stringify(data); p.termine.splice(i, 1); commitUndo('„' + t.name + '“ gelöscht.', bf); } } : null);
+    // Gleiche Kurzbezeichnung beim Tippen mitändern
+    const fn = $('#f_name'), fs = $('#f_short');
+    if (fn && fs && fs.value.trim() && fs.value.trim() === fn.value.trim()) {
+      let linked = true;
+      fs.addEventListener('input', () => linked = false);
+      fn.addEventListener('input', () => { if (linked) fs.value = fn.value; });
+    }
   }
 
   function subAbwesenheit() {
