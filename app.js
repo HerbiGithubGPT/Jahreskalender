@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.58';
+  const APP_VERSION = '1.0.60';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -956,7 +956,7 @@
           <p><b>Auf einen Tag tippen</b> zeigt alle Einträge des Tages. Dort kannst du direkt einen Termin, Geburtstag oder eine Abwesenheit für diesen Tag anlegen. Bei Abwesenheiten steht dort auch, wie viele Tage jemand insgesamt weg ist, wie viele Urlaubs- bzw. Arbeitstage das sind und beim Urlaub der Resturlaub.</p>
           <p>Farben: <span class="sw" style="background:var(--sat)"></span> Samstag/freier Wochentag, <span class="sw" style="background:var(--sun)"></span> Sonntag, <span class="sw" style="background:var(--hol)"></span> freier Feiertag, <span class="sw" style="background:var(--fer)"></span> grüner Ferienbalken am rechten Rand = Schulferien, farbige Abwesenheitsbalken = Urlaub, Krankheit usw.. Ein * vor dem Feiertag bedeutet arbeitsfrei.</p>
           <p>Die <b>Abwesenheitsbalken setzen an arbeitsfreien Tagen aus</b> (Wochenende, freier Feiertag) – so siehst du genau die Tage, die vom Urlaub abgehen. Die Ferienbalken laufen durch. Beides lässt sich unter Einstellungen → „Was im Kalender erscheint“ umstellen.</p>
-          <p><b>Sonnenauf- und -untergang:</b> Unter dem Datum steht ↑ für den Sonnenaufgang und ↓ für den Sonnenuntergang (montags hat die Kalenderwoche Vorrang). Im Tagesfenster steht zusätzlich die Tageslänge. Mit „☀ Sonne“ neben Jahr/Monat bekommst du alle Zeiten des Jahres mit Tageslänge als Liste zum Ansehen und Drucken. Berechnet wird für die Landeshauptstadt deines Bundeslands – unter Einstellungen kannst du einen Ort in deiner Nähe, eigene Koordinaten oder deinen Standort wählen.</p>
+          <p><b>Sonnenauf- und -untergang:</b> Unter dem Datum steht ↑ für den Sonnenaufgang und ↓ für den Sonnenuntergang (montags hat die Kalenderwoche Vorrang). Im PDF stehen beide Zeiten in schmaler Schrift untereinander. Im Tagesfenster steht zusätzlich die Tageslänge. Mit „☀ Sonne“ neben Jahr/Monat bekommst du alle Zeiten des Jahres mit Tageslänge als Liste zum Ansehen und Drucken. Berechnet wird für die Landeshauptstadt deines Bundeslands – unter Einstellungen kannst du einen Ort in deiner Nähe, eigene Koordinaten oder deinen Standort wählen.</p>
           <p>Fehlen für das angezeigte Jahr die Schulferien, erscheint über dem Kalender ein Hinweis mit „Jetzt laden“ und „Von Hand eintragen“.</p>
           <p>Passt ein Eintrag nicht in die Zelle, wird die Schrift automatisch kleiner.</p></details>
         <details><summary>🏖️ Urlaub</summary>

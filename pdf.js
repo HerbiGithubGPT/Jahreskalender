@@ -104,9 +104,13 @@
       const colW = (W - 2 * M) / nCols;
       const gridTop = M + TITLE_H + HEAD_H;
       const rowH = (H - gridTop - M - FOOT_H) / 31;
-      const dateW = Math.min(colW * 0.26, 22);
-      const fsDate = Math.min(rowH * 0.36, 7.5);
+      const fsDate = Math.min(rowH * 0.33, 7);
       const fsText = Math.min(rowH * 0.33, half ? 7.2 : 6);
+      // Datumsfeld nur so breit wie nötig (breitestes „30 Mi“ + Rand), damit mehr Platz für die Einträge bleibt
+      font('bold', fsDate);
+      const dateNeed = Math.max(...C.WD.map(w => tw('30 ' + w))) + 2.2;
+      const dateW = Math.min(colW * 0.26, dateNeed);
+      const SUN_SCALE = 0.82;   // Sonnenzeiten schmaler laufend (horizontal gestaucht)
       const activeP = Y.stats.map((st, i) => st.entries.some(e => e.inYear) ? i : -1).filter(i => i >= 0);
       const ferW = Math.max(3.5, colW * 0.07);   // Breite Ferienstreifen (inkl. 0,3 pt Abstand zur Monatslinie)
 
@@ -142,13 +146,19 @@
           // Datum "01 Fr"
           doc.setTextColor(0, 0, 0);
           font('bold', fsDate);
-          text(String(dd).padStart(2, '0') + ' ' + C.WD[wd], x0 + 1.2, y0 + (d.kw || d.sun ? rowH * 0.34 : rowH * 0.5));
+          text(String(dd).padStart(2, '0') + ' ' + C.WD[wd], x0 + 1.2, y0 + (d.kw ? rowH * 0.34 : d.sun ? rowH * 0.3 : rowH * 0.5));
           if (d.kw) { font('normal', fsText * 0.85); text(d.kw + '.KW', x0 + 1.2, y0 + rowH * 0.78); }
           else if (d.sun) {
-            // Sonnenauf- und -untergang unter dem Datum (die KW hat Vorrang)
-            const st = '↑' + d.sun.rise.replace(/^0/, '') + ' ↓' + d.sun.set.replace(/^0/, '');
-            const f = fitText(st, dateW - 1.6, fsText * 0.72, fsText * 0.45, 'normal');
-            doc.setTextColor(105, 105, 105); text(f.s, x0 + 1.2, y0 + rowH * 0.78); doc.setTextColor(0, 0, 0);
+            // Sonnenauf- und -untergang untereinander unter dem Datum (die KW hat Vorrang), schmal gestaucht
+            let fs = Math.min(fsText * 0.8, rowH * 0.26);
+            const rows = ['↑' + d.sun.rise.replace(/^0/, ''), '↓' + d.sun.set.replace(/^0/, '')];
+            font('normal', fs);
+            const wMax = Math.max(...rows.map(tw)) * SUN_SCALE;
+            if (wMax > dateW - 1.8) { fs *= (dateW - 1.8) / wMax; font('normal', fs); }
+            doc.setTextColor(105, 105, 105);
+            text(rows[0], x0 + 1.2, y0 + rowH * 0.6, { horizontalScale: SUN_SCALE });
+            text(rows[1], x0 + 1.2, y0 + rowH * 0.84, { horizontalScale: SUN_SCALE });
+            doc.setTextColor(0, 0, 0);
           }
           // Mondphase: wird ganz rechts am Zellenrand gezeichnet (nach den Streifen, siehe unten)
           const moonR = Math.min(rowH * 0.11, 1.9);
@@ -173,7 +183,7 @@
             });
           }
           // Zeilenlinie
-          lw(0.25); stroke(colors.line); line(x0, y0 + rowH, x0 + colW, y0 + rowH);
+          lw(0.12); stroke(colors.line); line(x0, y0 + rowH, x0 + colW, y0 + rowH);   // dünne Zeilenlinie
         }
         // Abwesenheitsbalken: je Person und zusammenhängendem Zeitraum EIN halbtransparenter Balken,
         // damit Texte und Mondsymbole darunter sichtbar bleiben (über den Zeilenlinien gezeichnet)
@@ -217,10 +227,10 @@
           }
         }
         // Linie Datumsfeld
-        lw(0.2); stroke('#c8c8c8'); line(x0 + dateW, gridTop, x0 + dateW, gridTop + 31 * rowH);
+        lw(0.12); stroke('#c8c8c8'); line(x0 + dateW, gridTop, x0 + dateW, gridTop + 31 * rowH);
       }
       // Rahmen und Monatsgrenzen
-      stroke('#000000'); lw(0.6);
+      stroke('#000000'); lw(0.35);   // Rahmen und Monatsgrenzen dünn wie in der Excel-Vorlage
       rect(M, M + TITLE_H, W - 2 * M, HEAD_H + 31 * rowH, 'S');
       line(M, gridTop, W - M, gridTop);
       for (let c = 1; c < nCols; c++) line(M + c * colW, M + TITLE_H, M + c * colW, gridTop + 31 * rowH);
