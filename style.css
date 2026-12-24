@@ -274,3 +274,24 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
 /* Wenig Platz in der Reiterzeile: die Zahl der Arbeitstage ausblenden (steht auch unter dem Kalender) */
 @media (max-width: 1300px) { .tabTools .kalTools .info { display: none; } }
 @media (max-width: 1300px) { .tabTools .extSeg .lbl { display: none; } }
+
+/* Einstellungen: aufklappbare Karten */
+.card.fold > h3 { cursor: pointer; display: flex; align-items: center; gap: 8px; margin: 0; user-select: none; }
+.card.fold > h3::after { content: '›'; margin-left: auto; font-size: 1.5em; line-height: 1; color: var(--muted); transition: transform .2s; }
+.card.fold.open > h3::after { transform: rotate(90deg); }
+.card.fold.open > h3 { margin-bottom: 12px; }
+.card.fold:not(.open) > :not(h3) { display: none; }
+.card.fold > h3:focus-visible { outline: 2px solid var(--accent, #2f6fb0); outline-offset: 4px; border-radius: 4px; }
+.subSec { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.subSec h4 { margin: 0 0 8px; font-size: 1em; }
+@media print { .card.fold > * { display: revert !important; } .card.fold > h3::after { display: none; } }
+
+.card.fold > h3 .sum { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: .82em; color: var(--muted); }
+.card.fold > h3 .sum.warn { color: #b45309; font-weight: 600; }
+.card.fold.due { border-color: #f0b35a; }
+.card.fold.open > h3 .sum { display: none; }
+.card.fold > h3 .sum .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.15); }
+.card.fold > h3 { position: relative; padding-right: 26px; flex-wrap: wrap; row-gap: 2px; }
+.card.fold > h3::after { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+.card.fold.open > h3::after { transform: translateY(-50%) rotate(90deg); }
+@media (max-width: 700px) { .card.fold > h3 .sum { flex-basis: 100%; } }
