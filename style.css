@@ -22,7 +22,12 @@ input[type=color] { padding: 2px; width: 48px; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; margin-right: auto; }
 .brand img { border-radius: 6px; }
 .yearNav { display: flex; align-items: center; gap: 6px; }
-.yearNav b { font-size: 19px; min-width: 52px; text-align: center; }
+.yearNav select { font: inherit; font-size: 19px; font-weight: 700; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 8px;
+  padding: 3px 18px 3px 6px; cursor: pointer; -webkit-appearance: none; appearance: none; text-align: center; min-width: 64px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 7px center, right 3px center; background-size: 4px 4px, 4px 4px; background-repeat: no-repeat; }
+.yearNav select:hover, .yearNav select:focus-visible { border-color: rgba(255,255,255,.45); background-color: rgba(255,255,255,.1); outline: none; }
+.yearNav select option { color: #1a1a1a; background: #fff; font-weight: 400; }
 .top .btn.icon { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.25); }
 .top select { max-width: 190px; }
 .top .btn.primary { background: #f0b429; border-color: #f0b429; color: #1c2430; }
@@ -204,7 +209,7 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
   .top select { max-width: 130px; min-width: 0; flex: 1 1 auto; }
   .top { flex-wrap: nowrap; }
   .brand { display: none; }
-  .yearNav { gap: 3px; } .yearNav b { min-width: 44px; font-size: 17px; }
+  .yearNav { gap: 3px; } .yearNav select { min-width: 58px; font-size: 17px; padding-right: 15px; }
   .top .btn.icon { padding: 4px 9px; }
   .top .btn.help { width: 34px; padding: 4px 0; }
   .top .btn.today { padding: 4px 7px; } .top .btn.today .tTx { display: none; }

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.68';
+  const APP_VERSION = '1.0.69';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -230,7 +230,13 @@
 
   // ---------------------------------------------------------------- Kopf
   function renderHeader() {
-    $('#year').textContent = data.year;
+    // Jahr als Auswahlliste: 10 Jahre zurück bis 15 Jahre voraus (das angezeigte Jahr ist immer dabei)
+    const ys = $('#year'), now = new Date().getFullYear(), lo = Math.min(now - 10, data.year), hi = Math.max(now + 15, data.year);
+    if (ys.dataset.range !== lo + '-' + hi) {
+      let o = ''; for (let y = lo; y <= hi; y++) o += `<option value="${y}"${y === now ? ' style="font-weight:700"' : ''}>${y}</option>`;
+      ys.innerHTML = o; ys.dataset.range = lo + '-' + hi;
+    }
+    ys.value = String(data.year);
     const br = $('.brand span'); if (br) br.innerHTML = 'Jahreskalender' + (isPro() && (inStoreApp() || testMode()) ? ' <b class="proBadge">Pro</b>' : '');
     $('#profileSel').innerHTML = data.profiles.map(p => `<option value="${p.id}"${p.id === data.activeProfile ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
     $$('.tabs > button').forEach(b => { b.classList.toggle('on', b.dataset.tab === ui.tab); if (b.dataset.tab === ui.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -1116,7 +1122,7 @@
       <div class="hsec">
         <details open><summary>📅 Kalender</summary>
           <p>Zeigt das ganze Jahr (12 Spalten) oder einen Monat – am Handy ist die Monatsansicht praktischer. <b>Beim Start</b> öffnet die App immer den Kalender im aktuellen Jahr und Monat und markiert den heutigen Tag; Jahres- oder Monatsansicht bleibt, wie du sie zuletzt gewählt hast.</p>
-          <p>Mit ‹ und › oben wechselst du das Jahr, „📍 Heute“ springt zum heutigen Tag. Am PC findest du rechts in der Reiterzeile die Umschaltung Jahr/Monat und die Zahl der Arbeits- und freien Tage. Der geöffnete Bereich (Kalender, Eingaben, Einstellungen) ist blau hinterlegt.</p>
+          <p>Mit ‹ und › oben wechselst du das Jahr, ein Klick auf die Jahreszahl öffnet eine Liste zum direkten Springen, „📍 Heute“ springt zum heutigen Tag. Am PC findest du rechts in der Reiterzeile die Umschaltung Jahr/Monat und die Zahl der Arbeits- und freien Tage. Der geöffnete Bereich (Kalender, Eingaben, Einstellungen) ist blau hinterlegt.</p>
           <p>In der Jahresansicht bleiben <b>Überschrift und Monatsnamen beim Scrollen oben stehen</b>. Ist das Fenster schmal, kannst du den Kalender seitlich schieben – die Monatsnamen wandern mit.</p>
           <p><b>Auf einen Tag tippen</b> zeigt alle Einträge des Tages. Dort kannst du direkt einen Termin, Geburtstag oder eine Abwesenheit für diesen Tag anlegen. Bei Abwesenheiten steht dort auch, wie viele Tage jemand insgesamt weg ist, wie viele Urlaubs- bzw. Arbeitstage das sind und beim Urlaub der Resturlaub.</p>
           <p>Farben: <span class="sw" style="background:var(--sat)"></span> Samstag/freier Wochentag, <span class="sw" style="background:var(--sun)"></span> Sonntag, <span class="sw" style="background:var(--hol)"></span> freier Feiertag, <span class="sw" style="background:var(--fer)"></span> grüner Ferienbalken am rechten Rand = Schulferien, farbige Abwesenheitsbalken = Urlaub, Krankheit usw.. Ein * vor dem Feiertag bedeutet arbeitsfrei.</p>
@@ -1227,6 +1233,7 @@
     $$('.tabs > button').forEach(b => b.onclick = () => { if (ui.tab !== b.dataset.tab) ui.q2 = ''; ui.tab = b.dataset.tab; saveUI(); render(); window.scrollTo(0, 0); });
     $('#yPrev').onclick = () => { data.year--; viewChange(); };
     $('#yNext').onclick = () => { data.year++; viewChange(); };
+    $('#year').onchange = e => { data.year = +e.target.value; viewChange(); e.target.blur(); };
     $('#profileSel').onchange = e => { data.activeProfile = e.target.value; viewChange(); };
     $('#btnPdf').onclick = openPdfDialog;
     $('#btnToday').onclick = goToday;
