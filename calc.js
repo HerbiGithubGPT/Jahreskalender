@@ -549,6 +549,13 @@
     (prof.extern || []).forEach((cal, ci) => {
       if (!cal || cal.on === false) return;
       (cal.ev || []).forEach(ev => {
+        if (ev.k === 'b') {   // Geburtstag aus Google Kontakte: wie ein eigener, nur ohne „Ändern“
+          if (show.geburtstage === false) return;
+          const r = birthdayInYear({ date: ev.s }, y), age = ev.ny ? 0 : r.age;
+          if (age < 0 || !days[r.date]) return;
+          add(r.date, 'mid', { type: 'geburtstag', text: ev.n + (age > 0 ? '(' + age + ')' : ''), name: ev.n, age, born: ev.s, cal: cal.name, ci });
+          return;
+        }
         const task = ev.k === 'a';
         if (task ? show.extAufgaben === false || (ev.r && show.extSerien === false) : show.extTermine === false) return;
         externInYear(ev, y).forEach(r => {
@@ -615,6 +622,6 @@
 
   const api = { DAY, iso, parseISO, toISO, addDays, dow, diffDays, yearOf, daysInMonth, isLeap, WD, WD_LONG, MONTHS,
     FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, HOLIDAYS_BY_STATE, holidaysForState, easter, holidays, moonPhases, seasonJD, jdToLocal,
-    isoWeek, SONNE_ORTE, SONNE_HAUPTSTADT, sunPlace, sunTimes, dayLen, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, parseICS, parseTasksJSON, externInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
+    isoWeek, SONNE_ORTE, SONNE_HAUPTSTADT, sunPlace, sunTimes, dayLen, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, cleanTitle: v => noEmoji(v).replace(/\s+/g, ' ').trim(), parseICS, parseTasksJSON, externInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

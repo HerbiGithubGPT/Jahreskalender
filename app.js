@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.70';
+  const APP_VERSION = '1.0.71';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -54,7 +54,7 @@
           repeat: t.repeat === 'jährlich' ? 'jährlich' : 'nie', art: ['Nur Termin', 'freier Tag', 'Arbeitstag'].includes(t.art) ? t.art : 'Nur Termin' }));
       // Importierte Kalender (Google & Co.): nur gültige Einträge behalten
       p.extern = (Array.isArray(p.extern) ? p.extern : []).filter(c => c && typeof c === 'object' && Array.isArray(c.ev)).map(c => ({
-        id: str(c.id) || 'x' + Math.random().toString(36).slice(2, 8), name: str(c.name) || 'Importierter Kalender', at: str(c.at), on: c.on !== false,
+        id: str(c.id) || 'x' + Math.random().toString(36).slice(2, 8), name: str(c.name) || 'Importierter Kalender', at: str(c.at), on: c.on !== false, src: c.src === 'sync' ? 'sync' : 'datei',
         ev: c.ev.filter(e => e && isD(e.s)).map(e => Object.assign(e, { n: str(e.n) || '(ohne Titel)', e: isD(e.e) && e.e >= e.s ? e.e : e.s })) }));
       p.persons = (Array.isArray(p.persons) ? p.persons : []).filter(pp => pp && typeof pp === 'object').slice(0, 8);
       p.persons.forEach(pp => {
@@ -422,12 +422,12 @@
   // ---------------------------------------------------------------- Import aus dem Google-Kalender (Datei, bleibt auf dem Gerät)
   function extCard(p) {
     const list = (p.extern || []).map((c, i) => {
-      const nA = c.ev.filter(e => e.k === 'a').length, nT = c.ev.length - nA;
-      const what = [nT ? nT + (nT === 1 ? ' Termin' : ' Termine') : '', nA ? nA + (nA === 1 ? ' Aufgabe' : ' Aufgaben') : ''].filter(Boolean).join(', ') || 'keine aktuellen Einträge (nur ältere)';
-      return `<li><label class="chk"><input type="checkbox" data-extOn="${i}"${c.on !== false ? ' checked' : ''}><span><b>${esc(c.name)}</b> <small>${what}${c.at ? ' · importiert am ' + esc(new Date(c.at).toLocaleDateString('de-DE')) : ''}</small></span></label>
+      const nA = c.ev.filter(e => e.k === 'a').length, nB = c.ev.filter(e => e.k === 'b').length, nT = c.ev.length - nA - nB;
+      const what = [nT ? nT + (nT === 1 ? ' Termin' : ' Termine') : '', nA ? nA + (nA === 1 ? ' Aufgabe' : ' Aufgaben') : '', nB ? nB + (nB === 1 ? ' Geburtstag' : ' Geburtstage') : ''].filter(Boolean).join(', ') || 'keine aktuellen Einträge (nur ältere)';
+      return `<li><label class="chk"><input type="checkbox" data-extOn="${i}"${c.on !== false ? ' checked' : ''}><span><b>${esc(c.name)}</b> <small>${what}${c.src === 'sync' ? ' · automatisch von Google' : c.at ? ' · importiert am ' + esc(new Date(c.at).toLocaleDateString('de-DE')) : ''}</small></span></label>
         <button class="btn sm danger" data-extDel="${i}" aria-label="${esc(c.name)} entfernen">Entfernen</button></li>`;
     }).join('');
-    return `<div class="subSec" id="extCard"><h4>📅 Google-Kalender und Aufgaben${isPro() ? '' : proTag}</h4>
+    return gsyncCard() + `<div class="subSec" id="extCard"><h4>📅 Google-Kalender und Aufgaben per Datei${isPro() ? '' : proTag}</h4>
       <p class="small">Lade deine Termine aus dem Google-Kalender als Datei herunter und lies sie hier ein. Sie erscheinen im Kalender und im PDF und lassen sich jederzeit ein- und ausblenden – oben im Kalender mit <b>📅 Google</b>, <b>» Aufgaben</b> und <b>🔁 Wiederkehrend</b> (tägliche, wöchentliche … Aufgaben) oder hier für jeden Kalender einzeln. Deine eigenen Einträge bleiben unverändert. Die Daten bleiben auf diesem Gerät.</p>
       <details class="small"><summary><b>So bekommst du die Datei</b></summary>
         <p><b>Termine:</b> Am Computer <b>calendar.google.com</b> öffnen → Zahnrad ⚙ oben rechts → <b>Einstellungen</b> → links <b>„Importieren &amp; Exportieren“</b> → <b>„Exportieren“</b>. Die ZIP-Datei musst du nicht entpacken.</p>
@@ -438,6 +438,7 @@
         <input type="file" id="extFile" accept=".ics,.zip,.json,text/calendar,application/zip,application/json" multiple hidden></div></div>`;
   }
   function extCardEvents(p) {
+    gsyncCardEvents();
     $('#extImp').onclick = () => isPro() ? $('#extFile').click() : proDialog('Der Import aus dem Google-Kalender');
     $('#extFile').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) importExtern(f); };
     $$('[data-extOn]').forEach(c => c.onchange = () => { p.extern[+c.dataset.exton].on = c.checked; commit(c.checked ? 'Kalender eingeblendet.' : 'Kalender ausgeblendet.'); });
@@ -488,30 +489,110 @@
         else if (/\.json$/i.test(t.name)) { try { cals.push(...C.parseTasksJSON(JSON.parse(t.text), base)); } catch (e) { /* keine Aufgabendatei */ } }
       });
       if (!cals.length) throw new Error('In der Datei wurden keine Kalender oder Aufgaben gefunden.');
-      // Alte, längst vergangene Einzeltermine weglassen (Speicherplatz); Serien und Jahrestage bleiben
-      const keep = (new Date().getFullYear() - 1) + '-01-01';
-      const p = prof(); p.extern = p.extern || [];
-      const own = new Set((p.termine || []).map(t => t.from + '|' + (t.name || '').toLowerCase()));
-      let nT = 0, nA = 0, nOld = 0;
-      const names = new Set();
-      cals.forEach(c => {
-        c.ev = c.ev.filter(e => {
-          if ((e.r ? (e.r.u || '9999') : e.e) < keep) { nOld++; return false; }
-          return !own.has(e.s + '|' + e.n.toLowerCase());   // schon als eigener Termin eingetragen
-        });
-        const old = p.extern.findIndex(x => x.name === c.name);
-        if (!c.ev.length) { if (old >= 0) p.extern.splice(old, 1); return; }   // leere Listen nicht anzeigen
-        names.add(c.name);
-        const entry = { id: old >= 0 ? p.extern[old].id : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: c.name, at: new Date().toISOString(), on: old >= 0 ? p.extern[old].on : true, ev: c.ev };
-        if (old >= 0) p.extern[old] = entry; else p.extern.push(entry);
-      });
-      // Gezählt wird, was am Ende da ist (gleichnamige Kalender aus zwei Dateien zählen nur einmal)
-      p.extern.filter(c => names.has(c.name)).forEach(c => c.ev.forEach(e => e.k === 'a' ? nA++ : nT++));
-      const noTasks = !nA && files.some(f => /takeout/i.test(f.name)) ? ' Aufgaben waren nicht in der Takeout-Datei – dort „Tasks“ anhaken.' : '';
-      if (nT) p.show.extTermine = true;
-      if (nA) p.show.extAufgaben = true;
-      commit(names.size + ' Kalender eingelesen: ' + nT + ' Termine, ' + nA + ' Aufgaben' + (nOld ? ' (alte Einträge vor ' + (+keep.slice(0, 4)) + ' weggelassen)' : '') + '.' + noTasks);
+      const r = mergeExtern(prof(), cals, 'datei');
+      const noTasks = !r.nA && files.some(f => /takeout/i.test(f.name)) ? ' Aufgaben waren nicht in der Takeout-Datei – dort „Tasks“ anhaken.' : '';
+      commit(r.names.size + ' Kalender eingelesen: ' + r.nT + ' Termine, ' + r.nA + ' Aufgaben' + (r.nOld ? ' (alte Einträge vor ' + (new Date().getFullYear() - 1) + ' weggelassen)' : '') + '.' + noTasks);
     } catch (e) { toast('Import nicht möglich: ' + e.message, true); }
+  }
+  // Importierte Kalender übernehmen: gleichnamige ersetzen, alte Einzeltermine und Doppelte weglassen.
+  // src 'sync' = automatisch aus dem Google-Konto; dann verschwinden dort gelöschte Kalender auch hier.
+  function mergeExtern(p, cals, src) {
+    const keep = (new Date().getFullYear() - 1) + '-01-01';   // Speicherplatz: Einzeltermine vor dem Vorjahr weglassen
+    p.extern = p.extern || [];
+    const own = new Set((p.termine || []).map(t => t.from + '|' + (t.name || '').toLowerCase()));
+    const ownB = new Set((p.birthdays || []).map(b => (b.name || '').toLowerCase().trim()));
+    let nT = 0, nA = 0, nB = 0, nOld = 0;
+    const names = new Set();
+    cals.forEach(c => {
+      c.ev = c.ev.filter(e => {
+        if (e.k === 'b') return !ownB.has(e.n.toLowerCase().trim());   // Geburtstag schon selbst eingetragen
+        if ((e.r ? (e.r.u || '9999') : e.e) < keep) { nOld++; return false; }
+        return !own.has(e.s + '|' + e.n.toLowerCase());   // schon als eigener Termin eingetragen
+      });
+      const old = p.extern.findIndex(x => x.name === c.name);
+      if (!c.ev.length) { if (old >= 0) p.extern.splice(old, 1); return; }   // leere Listen nicht anzeigen
+      names.add(c.name);
+      const entry = { id: old >= 0 ? p.extern[old].id : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: c.name, at: new Date().toISOString(), on: old >= 0 ? p.extern[old].on : true, src, ev: c.ev };
+      if (old >= 0) p.extern[old] = entry; else p.extern.push(entry);
+    });
+    if (src === 'sync') p.extern = p.extern.filter(c => c.src !== 'sync' || names.has(c.name));
+    // Gezählt wird, was am Ende da ist (gleichnamige Kalender aus zwei Dateien zählen nur einmal)
+    p.extern.filter(c => names.has(c.name)).forEach(c => c.ev.forEach(e => e.k === 'a' ? nA++ : e.k === 'b' ? nB++ : nT++));
+    if (nT && src !== 'sync') p.show.extTermine = true;
+    if (nA && src !== 'sync') p.show.extAufgaben = true;
+    return { nT, nA, nB, nOld, names };
+  }
+
+  // ---------------------------------------------------------------- Automatisch mit dem Google-Konto abgleichen
+  // Über ein kleines Skript im eigenen Google-Konto (google-sync.gs). Adresse und Schlüssel bleiben nur auf diesem Gerät
+  // (nicht in der Datensicherung), denn wer beides kennt, kann die Termine lesen.
+  const KEY_GSYNC = 'jk-gsync-v1';
+  let gsync = (() => { const g = load(KEY_GSYNC, {}); return g && typeof g === 'object' ? g : {}; })();
+  const saveGsync = () => store(KEY_GSYNC, gsync);
+  async function syncGoogle(silent) {
+    if (!gsync.url || !gsync.key) return false;
+    try {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+      const res = await fetch(gsync.url + (gsync.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(gsync.key), { redirect: 'follow', cache: 'no-store', signal: ctl.signal });
+      clearTimeout(timer);
+      const j = await res.json();
+      if (j.error) throw new Error(j.error);
+      if (j.format !== 'jahreskalender-google') throw new Error('Unter dieser Adresse antwortet nicht das Jahreskalender-Skript.');
+      const cals = (j.calendars || []).map(c => ({ name: C.cleanTitle(c.name) || 'Google-Kalender', ev: (c.ev || []).filter(e => e && e.s).map(e => ({ s: e.s, e: e.e || e.s, n: C.cleanTitle(e.n) || '(ohne Titel)', t: e.t || '' })) }));
+      cals.push(...C.parseTasksJSON(j.tasks || {}, 'Aufgaben'));
+      const bd = (j.birthdays || []).filter(b => b && /^(\d{4}|----)-\d{2}-\d{2}$/.test(b.d)).map(b => {
+        const ny = b.d.startsWith('----');
+        return Object.assign({ s: (ny ? '2000' : b.d.slice(0, 4)) + b.d.slice(4), e: '', n: C.cleanTitle(b.n), t: '', k: 'b' }, ny ? { ny: 1 } : {});
+      }).filter(b => b.n);
+      cals.push({ name: 'Geburtstage (Google Kontakte)', ev: bd.map(b => Object.assign(b, { e: b.s })) });
+      const p = prof(), r = mergeExtern(p, cals, 'sync');
+      gsync.last = Date.now(); gsync.err = ''; saveGsync();
+      save(); rebuild(); render();   // kein „Änderung“ für die Sicherungs-Erinnerung: die Daten liegen ja bei Google
+      if (!silent) toast('Mit Google abgeglichen: ' + r.nT + ' Termine, ' + r.nA + ' Aufgaben, ' + r.nB + (r.nB === 1 ? ' Geburtstag.' : ' Geburtstage.'));
+      return true;
+    } catch (e) {
+      gsync.err = e.name === 'AbortError' ? 'Google hat nicht geantwortet.' : String(e.message || e); saveGsync();
+      if (!silent) toast('Abgleich mit Google nicht möglich: ' + gsync.err, true);
+      if (ui.tab === 'einstellungen') render();
+      return false;
+    }
+  }
+  function gsyncDue() {
+    if (!gsync.url || !gsync.key || gsync.auto === 'aus' || navigator.onLine === false) return false;
+    if (gsync.auto === 'start') return true;
+    return !gsync.last || new Date(gsync.last).toDateString() !== new Date().toDateString() || Date.now() - gsync.last > 6 * 36e5;
+  }
+  function gsyncCard() {
+    const on = !!(gsync.url && gsync.key);
+    const last = gsync.last ? new Date(gsync.last).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nie';
+    return `<div class="subSec" id="gsyncCard"><h4>🔄 Automatisch mit Google abgleichen${isPro() ? '' : proTag}</h4>
+      <p class="small">Statt Dateien einzulesen, holt sich der Kalender deine Google-Termine, Google-Aufgaben und die Geburtstage aus Google Kontakte selbst – beim Start und auf Knopfdruck. Dafür richtest du einmalig ein kleines Skript in deinem eigenen Google-Konto ein. <a href="google-sync.html" target="_blank" rel="noopener">Anleitung und Skript</a></p>
+      ${on ? `<p class="small">Verbunden · letzter Abgleich: <b>${esc(last)}</b>${gsync.err ? ` · <span class="warnTxt">⚠ ${esc(gsync.err)}</span>` : ''}</p>
+        <div class="btnrow"><button class="btn primary" id="gsNow">Jetzt abgleichen</button>
+          <label class="fld inl"><span>Automatisch</span><select id="gsAuto"><option value="tag"${(gsync.auto || 'tag') === 'tag' ? ' selected' : ''}>beim Start (höchstens alle 6 Stunden)</option><option value="start"${gsync.auto === 'start' ? ' selected' : ''}>bei jedem Start</option><option value="aus"${gsync.auto === 'aus' ? ' selected' : ''}>nur auf Knopfdruck</option></select></label>
+          <button class="btn danger" id="gsOff">Verbindung trennen</button></div>`
+      : `<div class="grid2"><label class="fld"><span>Web-App-Adresse</span><input id="gsUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+          <label class="fld"><span>Schlüssel</span><input id="gsKey" type="text" placeholder="aus dem Protokoll des Skripts" autocomplete="off" spellcheck="false"></label></div>
+        <div class="btnrow"><button class="btn primary" id="gsOn">Verbinden</button></div>`}</div>`;
+  }
+  function gsyncCardEvents() {
+    const need = () => { if (isPro()) return true; proDialog('Der Abgleich mit dem Google-Konto'); return false; };
+    if ($('#gsOn')) $('#gsOn').onclick = async () => {
+      if (!need()) return;
+      const url = $('#gsUrl').value.trim(), key = $('#gsKey').value.trim();
+      if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { toast('Bitte die Web-App-Adresse des Skripts eintragen (beginnt mit https://script.google.com/…).', true); return; }
+      if (key.length < 10) { toast('Bitte den Schlüssel aus dem Protokoll des Skripts eintragen.', true); return; }
+      gsync = { url: url.replace(/[?&]key=[^&]*/, ''), key, auto: 'tag' };
+      toast('Verbinde mit Google …');
+      if (await syncGoogle(false)) { saveGsync(); render(); } else { gsync = {}; saveGsync(); render(); }
+    };
+    if ($('#gsNow')) $('#gsNow').onclick = () => { if (need()) { toast('Gleiche mit Google ab …'); syncGoogle(false); } };
+    if ($('#gsAuto')) $('#gsAuto').onchange = e => { gsync.auto = e.target.value; saveGsync(); toast('Gespeichert.'); };
+    if ($('#gsOff')) $('#gsOff').onclick = () => {
+      if (!confirmBox('Verbindung zum Google-Konto trennen?\nDie abgeglichenen Kalender werden hier entfernt. Bei Google bleibt alles erhalten. Den Zugang ganz beenden kannst du im Skript („Bereitstellungen verwalten“).')) return;
+      gsync = {}; saveGsync();
+      const p = prof(); p.extern = (p.extern || []).filter(c => c.src !== 'sync'); commit('Verbindung getrennt.');
+    };
   }
   function sunCard(p) {
     const pl = C.sunPlace(p), haupt = C.SONNE_HAUPTSTADT[p.bundesland] || 'Düsseldorf';
@@ -1188,6 +1269,7 @@
           <p><b>Geburtstage:</b> Name und Geburtsdatum mit Jahr – das Alter wird jedes Jahr neu berechnet. Mit „Kurzname“ legst du fest, was im Kalender steht.</p>
           <p><b>Termine:</b> einmalig oder jährlich, auch über mehrere Tage (z. B. „Ramadan“ oder eine Messe). Die Art „freier Tag“ macht z. B. Brückentage arbeitsfrei, „Arbeitstag“ das Gegenteil.</p>
           <p><b>Tagesübersicht beim Start:</b> Beim ersten Öffnen am Tag zeigt der Kalender, was heute und morgen ansteht – Feiertage, Termine, Geburtstage, Google-Termine und -Aufgaben mit Uhrzeit, Abwesenheiten – und die Geburtstage der nächsten Tage. Ist nichts los, erscheint sie nicht. Unter Einstellungen → „Was im Kalender erscheint“ wählst du „einmal am Tag“, „bei jedem Start“ oder „nie“; dort kannst du sie auch jederzeit aufrufen.</p>
+          <p><b>Automatisch mit Google abgleichen:</b> Mit einem kleinen Skript in deinem eigenen Google-Konto holt sich der Kalender Termine, Aufgaben und die Geburtstage aus Google Kontakte selbst – beim Start und auf Knopfdruck. Die Anleitung mit dem Skript findest du unter Einstellungen → „💾 Daten sichern, übertragen und Google-Kalender“ → „Anleitung und Skript“. Adresse und Schlüssel bleiben nur auf dem jeweiligen Gerät.</p>
           <p><b>Google-Kalender und Aufgaben:</b> Unter Einstellungen → „💾 Daten sichern, übertragen und Google-Kalender“ liest du die Export-Datei aus dem Google-Kalender (ZIP oder .ics) und deine Google-Aufgaben aus Google Takeout ein. Die Termine stehen dann im Kalender und im PDF, Aufgaben mit » davor. Mit den Knöpfen <b>📅 Google</b> und <b>» Aufgaben</b> oben im Kalender blendest du sie mit einem Klick ein und aus; <b>🔁 Wiederkehrend</b> blendet nur die täglichen, wöchentlichen usw. Aufgaben aus, die einmaligen bleiben stehen, in den Einstellungen auch jeden Kalender einzeln. Uhrzeit und Kalendername stehen im Tagesfenster. Neu einlesen ersetzt den gleichnamigen Kalender, so entstehen keine doppelten Einträge.</p>
           <p><b>Abwesenheit:</b> Personen mit Farbe und Urlaubsanspruch anlegen, dann Zeiträume mit Grund (Urlaub, Gleittage, Sonderurlaub, Krank) und optional einem Kommentar wie „Dubai“ eintragen.</p>
           <p><b>Schulferien:</b> sind für alle Bundesländer mitgeliefert und werden für fehlende Jahre automatisch aus dem Internet geladen. Hier kannst du sie prüfen, nachladen oder von Hand ändern.</p>
@@ -1296,7 +1378,10 @@
     jumpToday = 'start';
     rebuild(); render(); autoFerien();
     if (firstStart && !ui.welcomed) setTimeout(welcomeDialog, 200);
-    else if (!/[?&]aktion=pdf\b/.test(location.search)) setTimeout(startReminder, 400);
+    else if (!/[?&]aktion=pdf\b/.test(location.search)) {
+      if (gsyncDue() && isPro()) Promise.race([syncGoogle(true), new Promise(r => setTimeout(r, 8000))]).then(() => setTimeout(startReminder, 100));
+      else setTimeout(startReminder, 400);
+    }
     // Schnellzugriff "PDF erstellen" aus dem Startmenü / App-Symbol
     if (/[?&]aktion=pdf\b/.test(location.search)) setTimeout(openPdfDialog, 300);
   }

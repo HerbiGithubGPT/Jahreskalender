@@ -309,3 +309,4 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
 .remChk { margin: 0; font-size: .92em; }
 .remRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .remRow label { flex: 1 1 260px; }
+.warnTxt { color: #b45309; font-weight: 600; } .fld.inl { display: inline-flex; flex-direction: column; margin: 0; }

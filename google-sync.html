@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jahreskalender – automatisch mit Google abgleichen</title>
+<meta name="robots" content="noindex">
+<style>
+body { font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2933; background: #f4f6f9; margin: 0; }
+main { max-width: 860px; margin: 0 auto; padding: 24px 18px 60px; }
+h1 { font-size: 1.6em; margin: .2em 0 .4em; color: #1f4e79; } h2 { font-size: 1.15em; margin: 1.6em 0 .5em; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; margin: 14px 0; }
+ol li { margin: .45em 0; } code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; }
+.warn { border-color: #f0b35a; background: #fff8ec; }
+pre { background: #0f1720; color: #e6edf3; padding: 14px; border-radius: 10px; overflow: auto; max-height: 420px; font-size: 13px; line-height: 1.45; }
+.btn { font: inherit; background: #2f6fb0; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+.btn:focus-visible { outline: 3px solid #9cc3ea; }
+small { color: #5b6774; }
+</style></head><body><main>
+<p><a href="./">← zurück zum Jahreskalender</a></p>
+<h1>🔄 Jahreskalender automatisch mit Google abgleichen</h1>
+<p>Mit diesem kleinen Skript holt sich dein Jahreskalender deine <b>Google-Termine</b>, <b>Google-Aufgaben</b> und die <b>Geburtstage aus Google Kontakte</b> selbst – ohne Export und ohne Dateien. Das Skript läuft nur in deinem eigenen Google-Konto und liest nur, es ändert nichts.</p>
+
+<div class="card"><h2 style="margin-top:0">So richtest du es ein (einmalig, ca. 10 Minuten, am besten am PC)</h2>
+<ol>
+<li><b>script.google.com</b> öffnen, mit deinem Google-Konto anmelden und links oben auf <b>„Neues Projekt“</b> klicken.</li>
+<li>Oben auf „Unbenanntes Projekt“ klicken und es z. B. <b>Jahreskalender</b> nennen.</li>
+<li>Im Editor den vorhandenen Text (<code>function myFunction() …</code>) komplett löschen und das <b>Skript unten</b> hineinkopieren (Knopf „Skript kopieren“). Mit <b>Strg + S</b> speichern.</li>
+<li>Links bei <b>„Dienste“</b> auf <b>+</b> klicken, <b>„Google Tasks API“</b> auswählen → „Hinzufügen“. Noch einmal <b>+</b> und <b>„People API“</b> → „Hinzufügen“.</li>
+<li>Oben in der Leiste die Funktion <b>„einrichten“</b> auswählen und auf <b>„Ausführen“</b> klicken. Google fragt nach Erlaubnis:
+  „Berechtigungen prüfen“ → dein Konto wählen → bei <i>„Google hat diese App nicht überprüft“</i> auf <b>„Erweitert“</b> → <b>„Zu Jahreskalender wechseln (unsicher)“</b> → <b>„Zulassen“</b>.<br>
+  <small>Die Warnung kommt, weil es dein eigenes Skript ist und nicht von Google geprüft wurde. Es greift nur auf dein Konto zu.</small></li>
+<li>Unten im <b>Ausführungsprotokoll</b> steht jetzt <b>„Dein Schlüssel für den Jahreskalender: …“</b>. Diesen Schlüssel kopieren.</li>
+<li>Oben rechts <b>„Bereitstellen“ → „Neue Bereitstellung“</b>. Beim Zahnrad neben „Typ auswählen“ <b>„Web-App“</b> wählen und einstellen:<br>
+  <b>Ausführen als:</b> Ich &nbsp;·&nbsp; <b>Zugriff:</b> Jeder → <b>„Bereitstellen“</b>.</li>
+<li>Die angezeigte <b>Web-App-Adresse</b> (beginnt mit <code>https://script.google.com/macros/s/…/exec</code>) kopieren.</li>
+<li>Im Jahreskalender: <b>Einstellungen → „💾 Daten sichern, übertragen und Google-Kalender“ → „🔄 Automatisch mit Google abgleichen“</b>: Adresse und Schlüssel eintragen und <b>„Verbinden“</b> klicken.</li>
+</ol>
+<p>Fertig. Ab jetzt gleicht der Kalender beim Start ab (höchstens alle 6 Stunden) oder wenn du auf „Jetzt abgleichen“ klickst – auf jedem Gerät, auf dem du Adresse und Schlüssel einträgst.</p></div>
+
+<div class="card warn"><h2 style="margin-top:0">🔒 Wichtig zur Sicherheit</h2>
+<ul>
+<li>Wer <b>Adresse und Schlüssel</b> kennt, kann deine Termine, Aufgaben und Geburtstage lesen. Gib beides an niemanden weiter.</li>
+<li>Adresse und Schlüssel werden nur auf deinem Gerät gespeichert, <b>nicht</b> in der Datensicherung des Jahreskalenders.</li>
+<li><b>Neuer Schlüssel:</b> im Skript „einrichten“ noch einmal ausführen – der alte gilt dann nicht mehr.</li>
+<li><b>Zugang ganz beenden:</b> „Bereitstellen“ → „Bereitstellungen verwalten“ → archivieren, oder das Projekt löschen.</li>
+</ul></div>
+
+<div class="card"><h2 style="margin-top:0">Was übernommen wird</h2>
+<ul>
+<li><b>Termine</b> aus allen deinen Kalendern vom Vorjahr bis übernächstes Jahr (ohne Feiertags- und Geburtstagskalender – die hat der Jahreskalender selbst).</li>
+<li><b>Aufgaben</b> mit Datum; erledigte verschwinden beim nächsten Abgleich. Tägliche und andere wiederkehrende Aufgaben werden erkannt. <small>Hinweis: Google gibt bei Aufgaben keine Uhrzeit heraus.</small></li>
+<li><b>Geburtstage</b> aus Google Kontakte, mit Alter, wenn das Geburtsjahr eingetragen ist. Geburtstage, die du im Jahreskalender schon selbst eingetragen hast, werden nicht doppelt angezeigt.</li>
+</ul></div>
+
+<h2>Das Skript</h2>
+<p><button class="btn" id="copy">📋 Skript kopieren</button> <small id="ok"></small></p>
+<pre id="gs">/**
+ * Jahreskalender – Verbindung zum Google-Konto (Google Apps Script)
+ * ------------------------------------------------------------------
+ * Liest deine Google-Termine, Google-Aufgaben und die Geburtstage aus
+ * Google Kontakte und gibt sie unter einer geheimen Adresse an deinen
+ * Jahreskalender weiter. Das Skript läuft nur in deinem eigenen
+ * Google-Konto. Es schreibt nichts und ändert nichts, es liest nur.
+ *
+ * Einrichtung (einmalig):
+ *  1. Links bei „Dienste“ auf + klicken und hinzufügen:
+ *       „Google Tasks API“ und „People API“
+ *  2. Oben die Funktion „einrichten“ auswählen und auf „Ausführen“ klicken.
+ *     Zugriff erlauben (bei „App nicht überprüft“: Erweitert → Weiter).
+ *     Im Protokoll unten steht dann dein Schlüssel.
+ *  3. Oben rechts „Bereitstellen“ → „Neue Bereitstellung“ → Typ „Web-App“:
+ *       Ausführen als: Ich      Zugriff: Jeder
+ *     Die angezeigte Web-App-Adresse und den Schlüssel im Jahreskalender
+ *     unter Einstellungen → Daten → „Mit Google verbinden“ eintragen.
+ *
+ * Zugang beenden: „Bereitstellen“ → „Bereitstellungen verwalten“ → archivieren.
+ * Neuer Schlüssel: „einrichten“ noch einmal ausführen.
+ */
+
+const VERSION = 1;
+
+function einrichten() {
+  const key = Utilities.getUuid().replace(/-/g, &#x27;&#x27;).slice(0, 24);
+  PropertiesService.getScriptProperties().setProperty(&#x27;SCHLUESSEL&#x27;, key);
+  // Einmal alles lesen, damit Google nach den nötigen Rechten fragt und Fehler sofort sichtbar werden
+  const d = sammeln_();
+  Logger.log(&#x27;Fertig! Gefunden: &#x27; + d.calendars.length + &#x27; Kalender, &#x27; +
+    d.tasks.items.reduce((n, l) =&gt; n + l.items.length, 0) + &#x27; Aufgaben, &#x27; + d.birthdays.length + &#x27; Geburtstage.&#x27;);
+  Logger.log(&#x27;Dein Schlüssel für den Jahreskalender:  &#x27; + key);
+  Logger.log(&#x27;Jetzt oben rechts „Bereitstellen“ → „Neue Bereitstellung“ → Web-App (Ausführen als: Ich, Zugriff: Jeder).&#x27;);
+}
+
+function doGet(e) {
+  const key = PropertiesService.getScriptProperties().getProperty(&#x27;SCHLUESSEL&#x27;);
+  if (!key || !e || !e.parameter || e.parameter.key !== key) return json_({ error: &#x27;Falscher oder fehlender Schlüssel.&#x27; });
+  try { return json_(sammeln_()); }
+  catch (err) { return json_({ error: String(err &amp;&amp; err.message || err) }); }
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function sammeln_() {
+  const tz = Session.getScriptTimeZone() || &#x27;Europe/Berlin&#x27;;
+  const now = new Date(), y = now.getFullYear();
+  const from = new Date(y - 1, 0, 1), to = new Date(y + 2, 11, 31, 23, 59);
+  const day = d =&gt; Utilities.formatDate(d, tz, &#x27;yyyy-MM-dd&#x27;);
+  const time = d =&gt; Utilities.formatDate(d, tz, &#x27;HH:mm&#x27;);
+
+  // ---- Termine aus allen Kalendern (ohne Feiertags- und Geburtstagskalender, die hat der Jahreskalender selbst)
+  const calendars = [];
+  CalendarApp.getAllCalendars().forEach(cal =&gt; {
+    const id = cal.getId();
+    if (/#holiday@|#contacts@|addressbook#|#weather@/.test(id) || cal.isHidden()) return;
+    const ev = [];
+    cal.getEvents(from, to).forEach(v =&gt; {
+      const n = v.getTitle() || &#x27;(ohne Titel)&#x27;;
+      if (v.isAllDayEvent()) {
+        const s = v.getAllDayStartDate(), e = new Date(v.getAllDayEndDate().getTime() - 864e5);
+        ev.push({ s: day(s), e: day(e &lt; s ? s : e), n: n, t: &#x27;&#x27; });
+      } else {
+        const s = v.getStartTime(), e = v.getEndTime();
+        let ed = day(e); if (ed &gt; day(s) &amp;&amp; time(e) === &#x27;00:00&#x27;) ed = day(new Date(e.getTime() - 60000));
+        ev.push({ s: day(s), e: ed, n: n, t: time(s) });
+      }
+    });
+    calendars.push({ name: cal.getName(), ev: ev });
+  });
+
+  // ---- Aufgaben (offene und die erledigten der letzten 90 Tage, damit Wiederholungen erkannt werden)
+  const lists = [];
+  let pt;
+  do {
+    const r = Tasks.Tasklists.list({ maxResults: 100, pageToken: pt });
+    (r.items || []).forEach(l =&gt; {
+      const items = []; let tp;
+      do {
+        const t = Tasks.Tasks.list(l.id, { maxResults: 100, pageToken: tp, showCompleted: true, showHidden: true,
+          completedMin: new Date(now.getTime() - 90 * 864e5).toISOString() });
+        (t.items || []).forEach(x =&gt; { if (x.due &amp;&amp; x.title) items.push({ title: x.title, due: x.due, status: x.status }); });
+        tp = t.nextPageToken;
+      } while (tp);
+      // Wiederkehrende Aufgaben: gleicher Titel mehrmals → als Serie kennzeichnen
+      const cnt = {}; items.forEach(x =&gt; cnt[x.title] = (cnt[x.title] || 0) + 1);
+      items.forEach(x =&gt; { if (cnt[x.title] &gt;= 3) x.task_recurrence_id = &#x27;titel:&#x27; + x.title; });
+      lists.push({ kind: &#x27;tasks#taskList&#x27;, title: l.title, items: items });
+    });
+    pt = r.nextPageToken;
+  } while (pt);
+
+  // ---- Geburtstage aus Google Kontakte
+  const birthdays = [];
+  let np;
+  do {
+    const r = People.People.Connections.list(&#x27;people/me&#x27;, { personFields: &#x27;names,birthdays&#x27;, pageSize: 1000, pageToken: np });
+    (r.connections || []).forEach(p =&gt; {
+      const b = (p.birthdays || []).find(x =&gt; x.date &amp;&amp; x.date.month &amp;&amp; x.date.day);
+      if (!b) return;
+      const name = p.names &amp;&amp; p.names[0] &amp;&amp; p.names[0].displayName;
+      if (!name) return;
+      const pad = v =&gt; (&#x27;0&#x27; + v).slice(-2);
+      birthdays.push({ n: name, d: (b.date.year ? b.date.year : &#x27;----&#x27;) + &#x27;-&#x27; + pad(b.date.month) + &#x27;-&#x27; + pad(b.date.day) });
+    });
+    np = r.nextPageToken;
+  } while (np);
+
+  return { format: &#x27;jahreskalender-google&#x27;, version: VERSION, generated: now.toISOString(),
+    calendars: calendars, tasks: { kind: &#x27;tasks#taskLists&#x27;, items: lists }, birthdays: birthdays };
+}
+</pre>
+<script>
+document.getElementById('copy').onclick = async () => {
+  const t = document.getElementById('gs').textContent, ok = document.getElementById('ok');
+  try { await navigator.clipboard.writeText(t); ok.textContent = 'Kopiert – jetzt im Skript-Editor mit Strg + V einfügen.'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('gs')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); ok.textContent = 'Markiert – mit Strg + C kopieren.'; }
+};
+</script>
+</main></body></html>
