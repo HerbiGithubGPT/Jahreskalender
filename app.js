@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.69';
+  const APP_VERSION = '1.0.70';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -602,6 +602,51 @@
     dlg.showModal();
   }
 
+  // ---------------------------------------------------------------- Tagesübersicht beim Start (Erinnerung)
+  // Zeigt beim Öffnen, was heute und morgen ansteht, dazu Geburtstage der nächsten 7 Tage.
+  // ui.remind: 'tag' = einmal am Tag (Standard), 'start' = bei jedem Start, 'aus' = nie
+  const REMIND_ICON = { geburtstag: '🎂', termin: '📌', extern: '📅', aufgabe: '☑️', feiertag: '🎉', gedenktag: '🕯️', jahreszeit: '🌱', ferien: '🏖️' };
+  function dayEntries(s) {
+    const d = Y.days[s]; if (!d) return [];
+    const rank = t => ['feiertag', 'gedenktag', 'geburtstag', 'termin', 'extern', 'aufgabe', 'jahreszeit', 'ferien'].indexOf(t);
+    const it = d.items.filter(x => x.type !== 'mond').slice().sort((x, y) => (rank(x.type) - rank(y.type)) || String(x.time || '').localeCompare(String(y.time || '')))
+      .map(x => `<li class="${esc(x.type)}"><span class="ri">${REMIND_ICON[x.type] || '•'}</span><span>${x.time && (x.type === 'extern' || x.type === 'aufgabe') ? '<b>' + esc(x.time) + '</b> ' : ''}${esc(lineText(x).replace(/^» /, ''))}</span></li>`);
+    const ab = d.abs.map(x => `<li class="absit"><span class="ri"><i style="background:${esc(x.color)}"></i></span><span>${esc(x.name)}: ${esc(x.reason)}${x.from !== x.to ? ' <small>bis ' + dateDE(x.to) + '</small>' : ''}</span></li>`);
+    return it.concat(ab);
+  }
+  function reminderDialog(force) {
+    const t = new Date(), today = C.iso(t.getFullYear(), t.getMonth() + 1, t.getDate());
+    if (!Y || !Y.days[today]) return;
+    const tomorrow = C.addDays(today, 1);
+    const eT = dayEntries(today), eM = dayEntries(tomorrow);
+    const soon = [];
+    for (let i = 2; i <= 7; i++) {
+      const s = C.addDays(today, i), d = Y.days[s]; if (!d) break;
+      d.items.filter(x => x.type === 'geburtstag').forEach(x => soon.push(`<li class="geburtstag"><span class="ri">🎂</span><span>${esc(lineText(x))} <small>${C.WD[C.dow(s)]} ${dateDE(s).slice(0, 6)}</small></span></li>`));
+    }
+    if (!force && !eT.length && !eM.length && !soon.length) return;   // nichts los: nicht stören
+    const dlg = $('#dlg');
+    $('#dlgTitle').textContent = 'Heute, ' + C.fmt.deLong(today);
+    const sec = (title, list, empty) => `<h4 class="remH">${title}</h4>${list.length ? `<ul class="dayList remList">${list.join('')}</ul>` : `<p class="muted">${empty}</p>`}`;
+    $('#dlgBody').innerHTML = sec('Heute', eT, 'Heute stehen keine Einträge an.') + sec('Morgen <small>' + C.WD[C.dow(tomorrow)] + ' ' + dateDE(tomorrow).slice(0, 6) + '</small>', eM, 'Morgen stehen keine Einträge an.')
+      + (soon.length ? sec('Geburtstage in den nächsten Tagen', soon, '') : '');
+    $('#dlgFoot').innerHTML = `<label class="chk remChk"><input type="checkbox" id="remOff"${ui.remind === 'aus' ? ' checked' : ''}><span>Beim Start nicht mehr zeigen</span></label><span class="sp"></span><button class="btn" id="remDay">Tag öffnen</button><button class="btn primary" id="dlgCancel">OK</button>`;
+    $('#remOff').onchange = e => { ui.remind = e.target.checked ? 'aus' : 'tag'; saveUI(); toast(e.target.checked ? 'Die Tagesübersicht erscheint nicht mehr beim Start. Einschalten unter Einstellungen.' : 'Die Tagesübersicht erscheint wieder beim Start.'); };
+    $('#dlgCancel').onclick = () => dlg.close();
+    $('#remDay').onclick = () => { dlg.close(); dayDialog(today); };
+    ui.remindDay = today; saveUI();
+    dlg.showModal(); $('#dlgCancel').focus();
+    // danach wieder auf den heutigen Tag im Kalender
+    dlg.addEventListener('close', () => { const c = document.querySelector(`#main [data-d="${today}"]`); if (c && ui.tab === 'kalender' && !dlg.open) c.focus({ preventScroll: true }); }, { once: true });
+  }
+  function startReminder() {
+    const mode = ui.remind || 'tag';
+    if (mode === 'aus' || $('#dlg').open) return;
+    const t = new Date(), today = C.iso(t.getFullYear(), t.getMonth() + 1, t.getDate());
+    if (mode === 'tag' && ui.remindDay === today) return;
+    reminderDialog(false);
+  }
+
   // ---------------------------------------------------------------- Abwesenheitsliste
   // ---------------------------------------------------------------- Eingaben
   function renderEingaben() {
@@ -879,7 +924,10 @@
         <label class="fld"><span>Legende Zeile 2${pro ? '' : proTag}</span><input id="pLeg2" value="${esc(p.legend[1] || '')}"${lock}></label></div>
         ${proHint('Eine eigene Legende und mehrere Profile')}
         <div class="btnrow"><button class="btn" id="pNew">Neues Profil${pro ? '' : proTag}</button><button class="btn" id="pCopy">Profil kopieren${pro ? '' : proTag}</button><button class="btn danger" id="pDel"${data.profiles.length < 2 ? ' disabled' : ''}>Profil löschen</button></div></section>
-      <section class="card" id="stShow"><h3>Was im Kalender erscheint</h3><div class="chks">${show}</div></section>
+      <section class="card" id="stShow"><h3>Was im Kalender erscheint</h3><div class="chks">${show}</div>
+        <div class="row remRow"><label for="remMode"><b>Tagesübersicht beim Start</b> <small class="muted">– zeigt, was heute und morgen ansteht</small></label>
+          <select id="remMode"><option value="tag"${(ui.remind || 'tag') === 'tag' ? ' selected' : ''}>einmal am Tag</option><option value="start"${ui.remind === 'start' ? ' selected' : ''}>bei jedem Start</option><option value="aus"${ui.remind === 'aus' ? ' selected' : ''}>nie</option></select>
+          <button class="btn sm" id="remNow">Jetzt zeigen</button></div></section>
       <section class="card" id="stHol"><h3>Feiertage, die arbeitsfrei sind</h3><p class="small">Angehakt = freier Tag (Feld wird eingefärbt, zählt nicht als Arbeitstag). Nicht angehakt = Gedenktag bzw. Arbeitstag. Reihenfolge und Daten für ${data.year}.</p><div class="chks holCols">${hol}</div>
         <div class="btnrow" style="margin-top:12px;align-items:center"><label class="inl" style="margin-right:0">Bundesland
           <select id="blSel2">${Object.entries(C.BUNDESLAENDER).map(([k, v]) => `<option value="${k}"${k === p.bundesland ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
@@ -908,6 +956,8 @@
     $('#blSel2').onchange = e => changeBundesland(e.target.value);
     sunCardEvents(p);
     extCardEvents(p);
+    $('#remMode').onchange = e => { ui.remind = e.target.value; saveUI(); toast('Gespeichert.'); };
+    $('#remNow').onclick = () => { const y = new Date().getFullYear(); if (data.year !== y) { data.year = y; save(); rebuild(); } reminderDialog(true); };
     // Kurze Zusammenfassung in jeder (zugeklappten) Überschrift
     const nShow = Object.keys(SHOW_LABELS).filter(k => p.show[k] !== false).length;
     const wdOn = C.WD.filter((w, i) => p.weekdays[i]);
@@ -1137,6 +1187,7 @@
         <details><summary>✏️ Eingaben</summary>
           <p><b>Geburtstage:</b> Name und Geburtsdatum mit Jahr – das Alter wird jedes Jahr neu berechnet. Mit „Kurzname“ legst du fest, was im Kalender steht.</p>
           <p><b>Termine:</b> einmalig oder jährlich, auch über mehrere Tage (z. B. „Ramadan“ oder eine Messe). Die Art „freier Tag“ macht z. B. Brückentage arbeitsfrei, „Arbeitstag“ das Gegenteil.</p>
+          <p><b>Tagesübersicht beim Start:</b> Beim ersten Öffnen am Tag zeigt der Kalender, was heute und morgen ansteht – Feiertage, Termine, Geburtstage, Google-Termine und -Aufgaben mit Uhrzeit, Abwesenheiten – und die Geburtstage der nächsten Tage. Ist nichts los, erscheint sie nicht. Unter Einstellungen → „Was im Kalender erscheint“ wählst du „einmal am Tag“, „bei jedem Start“ oder „nie“; dort kannst du sie auch jederzeit aufrufen.</p>
           <p><b>Google-Kalender und Aufgaben:</b> Unter Einstellungen → „💾 Daten sichern, übertragen und Google-Kalender“ liest du die Export-Datei aus dem Google-Kalender (ZIP oder .ics) und deine Google-Aufgaben aus Google Takeout ein. Die Termine stehen dann im Kalender und im PDF, Aufgaben mit » davor. Mit den Knöpfen <b>📅 Google</b> und <b>» Aufgaben</b> oben im Kalender blendest du sie mit einem Klick ein und aus; <b>🔁 Wiederkehrend</b> blendet nur die täglichen, wöchentlichen usw. Aufgaben aus, die einmaligen bleiben stehen, in den Einstellungen auch jeden Kalender einzeln. Uhrzeit und Kalendername stehen im Tagesfenster. Neu einlesen ersetzt den gleichnamigen Kalender, so entstehen keine doppelten Einträge.</p>
           <p><b>Abwesenheit:</b> Personen mit Farbe und Urlaubsanspruch anlegen, dann Zeiträume mit Grund (Urlaub, Gleittage, Sonderurlaub, Krank) und optional einem Kommentar wie „Dubai“ eintragen.</p>
           <p><b>Schulferien:</b> sind für alle Bundesländer mitgeliefert und werden für fehlende Jahre automatisch aus dem Internet geladen. Hier kannst du sie prüfen, nachladen oder von Hand ändern.</p>
@@ -1245,6 +1296,7 @@
     jumpToday = 'start';
     rebuild(); render(); autoFerien();
     if (firstStart && !ui.welcomed) setTimeout(welcomeDialog, 200);
+    else if (!/[?&]aktion=pdf\b/.test(location.search)) setTimeout(startReminder, 400);
     // Schnellzugriff "PDF erstellen" aus dem Startmenü / App-Symbol
     if (/[?&]aktion=pdf\b/.test(location.search)) setTimeout(openPdfDialog, 300);
   }
