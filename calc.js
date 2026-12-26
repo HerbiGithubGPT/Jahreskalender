@@ -401,9 +401,23 @@
         });
         Object.values(series).forEach(v => {
           const open = v.filter(x => x.open).sort((a, b) => a.w.d < b.w.d ? -1 : 1);
-          if (!open.length) return;                       // Serie beendet bzw. alles erledigt
+          const dates = [...new Set(v.map(x => x.w.d))].sort();
+          const rule = taskRule(dates);
+          if (!open.length) {
+            // Heute schon erledigt: Google legt das nächste Vorkommen oft erst später an.
+            // Läuft die Serie noch (letztes Vorkommen kürzlich), ab dem nächsten fälligen Tag weiterführen.
+            if (!rule) return;
+            const lastD = dates[dates.length - 1], i = rule.i || 1;
+            const next = rule.f === 'DAILY' ? addDays(lastD, i) : rule.f === 'WEEKLY' ? addDays(lastD, 7 * i)
+              : rule.f === 'MONTHLY' ? (() => { const t = +lastD.slice(5, 7) - 1 + i, yy = +lastD.slice(0, 4) + Math.floor(t / 12), mm = t % 12 + 1; return iso(yy, mm, Math.min(+lastD.slice(8, 10), daysInMonth(yy, mm))); })()
+              : iso(+lastD.slice(0, 4) + i, +lastD.slice(5, 7), +lastD.slice(8, 10));
+            const today = (() => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); })();
+            if (diffDays(next, today) > 2 * diffDays(lastD, next) + 1) return;   // lange nichts mehr: Serie gilt als beendet
+            const n = v[v.length - 1].n;
+            l.ev.push({ s: next, e: next, n, t: v.find(x => x.w.d === lastD).w.t, k: 'a', r: rule });
+            return;
+          }
           const last = open[open.length - 1];             // nächste offene Aufgabe = Startpunkt
-          const rule = taskRule([...new Set(v.map(x => x.w.d))].sort());
           const ev = { s: last.w.d, e: last.w.d, n: last.n, t: last.w.t, k: 'a' };
           if (rule) ev.r = rule;
           l.ev.push(ev);
