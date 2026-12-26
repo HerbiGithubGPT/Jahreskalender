@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.71';
+  const APP_VERSION = '1.0.72';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -510,7 +510,8 @@
         return !own.has(e.s + '|' + e.n.toLowerCase());   // schon als eigener Termin eingetragen
       });
       const old = p.extern.findIndex(x => x.name === c.name);
-      if (!c.ev.length) { if (old >= 0) p.extern.splice(old, 1); return; }   // leere Listen nicht anzeigen
+      // leere Listen nicht anzeigen; eine leere Liste aus dem Abgleich löscht aber keine per Datei eingelesene
+      if (!c.ev.length) { if (old >= 0 && (src !== 'sync' || p.extern[old].src === 'sync')) p.extern.splice(old, 1); return; }
       names.add(c.name);
       const entry = { id: old >= 0 ? p.extern[old].id : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: c.name, at: new Date().toISOString(), on: old >= 0 ? p.extern[old].on : true, src, ev: c.ev };
       if (old >= 0) p.extern[old] = entry; else p.extern.push(entry);

@@ -35,6 +35,11 @@ small { color: #5b6774; }
 </ol>
 <p>Fertig. Ab jetzt gleicht der Kalender beim Start ab (höchstens alle 6 Stunden) oder wenn du auf „Jetzt abgleichen“ klickst – auf jedem Gerät, auf dem du Adresse und Schlüssel einträgst.</p></div>
 
+<div class="card"><h2 style="margin-top:0">Skript aktualisieren (bei einer neuen Version)</h2>
+<ol><li>Im Editor den alten Text komplett löschen, das neue Skript unten hineinkopieren und mit <b>Strg + S</b> speichern.</li>
+<li><b>„Bereitstellen“ → „Bereitstellungen verwalten“</b> → beim vorhandenen Eintrag auf den <b>Stift ✏️</b> → bei „Version“ <b>„Neue Version“</b> wählen → <b>„Bereitstellen“</b>.</li>
+<li>Adresse und Schlüssel bleiben gleich, im Jahreskalender musst du nichts ändern. Dann dort „Jetzt abgleichen“ klicken.</li></ol>
+<p><small>Zur Kontrolle kannst du im Editor die Funktion <b>„testen“</b> ausführen; im Protokoll steht dann, wie viele Termine, Aufgaben und Geburtstage das Skript findet.</small></p></div>
 <div class="card warn"><h2 style="margin-top:0">🔒 Wichtig zur Sicherheit</h2>
 <ul>
 <li>Wer <b>Adresse und Schlüssel</b> kennt, kann deine Termine, Aufgaben und Geburtstage lesen. Gib beides an niemanden weiter.</li>
@@ -75,7 +80,7 @@ small { color: #5b6774; }
  * Neuer Schlüssel: „einrichten“ noch einmal ausführen.
  */
 
-const VERSION = 1;
+const VERSION = 2;
 
 function einrichten() {
   const key = Utilities.getUuid().replace(/-/g, &#x27;&#x27;).slice(0, 24);
@@ -86,6 +91,15 @@ function einrichten() {
     d.tasks.items.reduce((n, l) =&gt; n + l.items.length, 0) + &#x27; Aufgaben, &#x27; + d.birthdays.length + &#x27; Geburtstage.&#x27;);
   Logger.log(&#x27;Dein Schlüssel für den Jahreskalender:  &#x27; + key);
   Logger.log(&#x27;Jetzt oben rechts „Bereitstellen“ → „Neue Bereitstellung“ → Web-App (Ausführen als: Ich, Zugriff: Jeder).&#x27;);
+}
+
+// Zur Kontrolle im Editor ausführen: zeigt, was das Skript findet
+function testen() {
+  const d = sammeln_();
+  d.calendars.forEach(c =&gt; Logger.log(&#x27;Kalender „&#x27; + c.name + &#x27;“: &#x27; + c.ev.length + &#x27; Termine&#x27;));
+  d.tasks.items.forEach(l =&gt; Logger.log(&#x27;Aufgabenliste „&#x27; + l.title + &#x27;“: &#x27; + l.items.length + &#x27; Aufgaben mit Datum, davon offen: &#x27; +
+    l.items.filter(x =&gt; x.status !== &#x27;completed&#x27;).length));
+  Logger.log(&#x27;Geburtstage: &#x27; + d.birthdays.length);
 }
 
 function doGet(e) {
@@ -134,9 +148,10 @@ function sammeln_() {
     (r.items || []).forEach(l =&gt; {
       const items = []; let tp;
       do {
+        // offene und erledigte Aufgaben ab 100 Tagen vor heute (die erledigten nur, um Wiederholungen zu erkennen)
         const t = Tasks.Tasks.list(l.id, { maxResults: 100, pageToken: tp, showCompleted: true, showHidden: true,
-          completedMin: new Date(now.getTime() - 90 * 864e5).toISOString() });
-        (t.items || []).forEach(x =&gt; { if (x.due &amp;&amp; x.title) items.push({ title: x.title, due: x.due, status: x.status }); });
+          dueMin: new Date(now.getTime() - 100 * 864e5).toISOString() });
+        (t.items || []).forEach(x =&gt; { if (x.due &amp;&amp; x.title &amp;&amp; !x.deleted) items.push({ title: x.title, due: x.due, status: x.status }); });
         tp = t.nextPageToken;
       } while (tp);
       // Wiederkehrende Aufgaben: gleicher Titel mehrmals → als Serie kennzeichnen
