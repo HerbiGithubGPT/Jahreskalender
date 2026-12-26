@@ -383,8 +383,21 @@
     if (g >= 364 && g <= 366) return { f: 'YEARLY' };
     return null;
   }
-  function parseTasksJSON(obj, fallbackName) {
-    const lists = [];
+  // rules: bekannte Wiederholungen je Titel ({ 'gabapentin': { f: 'DAILY' } }) – nötig, weil Google über die Schnittstelle
+  // von einer wiederkehrenden Aufgabe nur das aktuelle Vorkommen herausgibt, ohne Regel und ohne frühere.
+  // Ergebnis: Listen; lists.learned enthält die aus dem Verlauf erkannten Regeln zum Merken.
+  const taskKey = n => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  function nextOcc(d, rule) {
+    const i = rule.i || 1;
+    if (rule.f === 'DAILY') return addDays(d, i);
+    if (rule.f === 'WEEKLY') return addDays(d, 7 * i);
+    if (rule.f === 'MONTHLY') { const t = +d.slice(5, 7) - 1 + i, yy = +d.slice(0, 4) + Math.floor(t / 12), mm = t % 12 + 1; return iso(yy, mm, Math.min(+d.slice(8, 10), daysInMonth(yy, mm))); }
+    return iso(+d.slice(0, 4) + i, +d.slice(5, 7), Math.min(+d.slice(8, 10), daysInMonth(+d.slice(0, 4) + i, +d.slice(5, 7))));
+  }
+  function parseTasksJSON(obj, fallbackName, rules) {
+    rules = rules || {};
+    const lists = [], learned = {};
+    const today = (() => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); })();
     const walk = (o, listName) => {
       if (!o || typeof o !== 'object') return;
       if (Array.isArray(o)) return o.forEach(x => walk(x, listName));
@@ -396,25 +409,24 @@
           const w = taskWhen(t); if (!w) return;
           const open = String(t.status || '').toLowerCase() !== 'completed' && !t.completed;
           const n = noEmoji(t.title || '').replace(/\s+/g, ' ').trim() || '(ohne Titel)';
-          if (t.task_recurrence_id) { (series[t.task_recurrence_id] = series[t.task_recurrence_id] || []).push({ w, open, n }); return; }
+          const key = taskKey(n), sid = rules[key] ? 'titel:' + key : t.task_recurrence_id;
+          if (sid) { (series[sid] = series[sid] || []).push({ w, open, n, key }); return; }
           if (open) l.ev.push({ s: w.d, e: w.d, n, t: w.t, k: 'a' });
         });
         Object.values(series).forEach(v => {
           const open = v.filter(x => x.open).sort((a, b) => a.w.d < b.w.d ? -1 : 1);
           const dates = [...new Set(v.map(x => x.w.d))].sort();
-          const rule = taskRule(dates);
+          const key = v[0].key, found = taskRule(dates);
+          if (found) learned[key] = Object.assign({ n: v[v.length - 1].n }, found);
+          const rule = rules[key] || found;
           if (!open.length) {
-            // Heute schon erledigt: Google legt das nächste Vorkommen oft erst später an.
+            // Zuletzt erledigt: Google legt das nächste Vorkommen oft erst später an.
             // Läuft die Serie noch (letztes Vorkommen kürzlich), ab dem nächsten fälligen Tag weiterführen.
             if (!rule) return;
-            const lastD = dates[dates.length - 1], i = rule.i || 1;
-            const next = rule.f === 'DAILY' ? addDays(lastD, i) : rule.f === 'WEEKLY' ? addDays(lastD, 7 * i)
-              : rule.f === 'MONTHLY' ? (() => { const t = +lastD.slice(5, 7) - 1 + i, yy = +lastD.slice(0, 4) + Math.floor(t / 12), mm = t % 12 + 1; return iso(yy, mm, Math.min(+lastD.slice(8, 10), daysInMonth(yy, mm))); })()
-              : iso(+lastD.slice(0, 4) + i, +lastD.slice(5, 7), +lastD.slice(8, 10));
-            const today = (() => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); })();
+            const lastD = dates[dates.length - 1];
+            let next = nextOcc(lastD, rule);
             if (diffDays(next, today) > 2 * diffDays(lastD, next) + 1) return;   // lange nichts mehr: Serie gilt als beendet
-            const n = v[v.length - 1].n;
-            l.ev.push({ s: next, e: next, n, t: v.find(x => x.w.d === lastD).w.t, k: 'a', r: rule });
+            l.ev.push({ s: next, e: next, n: v[v.length - 1].n, t: v.find(x => x.w.d === lastD).w.t, k: 'a', r: rule });
             return;
           }
           const last = open[open.length - 1];             // nächste offene Aufgabe = Startpunkt
@@ -426,6 +438,7 @@
       else Object.keys(o).forEach(k => walk(o[k], listName));
     };
     walk(obj, fallbackName);
+    lists.learned = learned;
     return lists;
   }
   // Vorkommen eines importierten Eintrags im Jahr y (mit Wiederholungen nach RRULE) → [{ from, to }]
@@ -636,6 +649,6 @@
 
   const api = { DAY, iso, parseISO, toISO, addDays, dow, diffDays, yearOf, daysInMonth, isLeap, WD, WD_LONG, MONTHS,
     FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, HOLIDAYS_BY_STATE, holidaysForState, easter, holidays, moonPhases, seasonJD, jdToLocal,
-    isoWeek, SONNE_ORTE, SONNE_HAUPTSTADT, sunPlace, sunTimes, dayLen, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, cleanTitle: v => noEmoji(v).replace(/\s+/g, ' ').trim(), parseICS, parseTasksJSON, externInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
+    isoWeek, SONNE_ORTE, SONNE_HAUPTSTADT, sunPlace, sunTimes, dayLen, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, taskKey, cleanTitle: v => noEmoji(v).replace(/\s+/g, ' ').trim(), parseICS, parseTasksJSON, externInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

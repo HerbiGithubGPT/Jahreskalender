@@ -310,3 +310,11 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
 .remRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .remRow label { flex: 1 1 260px; }
 .warnTxt { color: #b45309; font-weight: 600; } .fld.inl { display: inline-flex; flex-direction: column; margin: 0; }
+
+.repBox { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.repBox summary { cursor: pointer; }
+.repList { list-style: none; padding: 0; margin: 8px 0; }
+.repList li { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); }
+.repList li span { flex: 1; }
+.repAdd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.repAdd input { flex: 1 1 220px; }
