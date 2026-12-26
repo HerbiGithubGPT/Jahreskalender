@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.74';
+  const APP_VERSION = '1.0.75';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -59,6 +59,8 @@
       // bekannte Wiederholungen von Aufgaben (Google gibt sie über die Schnittstelle nicht heraus)
       const tr = p.taskRepeat && typeof p.taskRepeat === 'object' ? p.taskRepeat : {}; p.taskRepeat = {};
       Object.keys(tr).forEach(k => { const r = tr[k]; if (r && ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(r.f)) p.taskRepeat[k] = Object.assign({ f: r.f, n: str(r.n) || k }, +r.i > 1 ? { i: +r.i } : {}); });
+      const th = p.taskHist && typeof p.taskHist === 'object' ? p.taskHist : {}; p.taskHist = {};
+      Object.keys(th).forEach(k => { if (Array.isArray(th[k])) p.taskHist[k] = th[k].filter(isD).slice(-12); });
       p.persons = (Array.isArray(p.persons) ? p.persons : []).filter(pp => pp && typeof pp === 'object').slice(0, 8);
       p.persons.forEach(pp => {
         pp.name = str(pp.name) || '?';
@@ -430,7 +432,7 @@
       return `<li><label class="chk"><input type="checkbox" data-extOn="${i}"${c.on !== false ? ' checked' : ''}><span><b>${esc(c.name)}</b> <small>${what}${c.src === 'sync' ? ' · automatisch von Google' : c.at ? ' · importiert am ' + esc(new Date(c.at).toLocaleDateString('de-DE')) : ''}</small></span></label>
         <button class="btn sm danger" data-extDel="${i}" aria-label="${esc(c.name)} entfernen">Entfernen</button></li>`;
     }).join('');
-    return gsyncCard() + repeatBox(p) + `<div class="subSec" id="extCard"><h4>📅 Google-Kalender und Aufgaben per Datei${isPro() ? '' : proTag}</h4>
+    return gsyncCard() + `<div class="subSec" id="extCard"><h4>📅 Google-Kalender und Aufgaben per Datei${isPro() ? '' : proTag}</h4>
       <p class="small">Lade deine Termine aus dem Google-Kalender als Datei herunter und lies sie hier ein. Sie erscheinen im Kalender und im PDF und lassen sich jederzeit ein- und ausblenden – oben im Kalender mit <b>📅 Google</b>, <b>» Aufgaben</b> und <b>🔁 Wiederkehrend</b> (tägliche, wöchentliche … Aufgaben) oder hier für jeden Kalender einzeln. Deine eigenen Einträge bleiben unverändert. Die Daten bleiben auf diesem Gerät.</p>
       <details class="small"><summary><b>So bekommst du die Datei</b></summary>
         <p><b>Termine:</b> Am Computer <b>calendar.google.com</b> öffnen → Zahnrad ⚙ oben rechts → <b>Einstellungen</b> → links <b>„Importieren &amp; Exportieren“</b> → <b>„Exportieren“</b>. Die ZIP-Datei musst du nicht entpacken.</p>
@@ -546,6 +548,7 @@
       if (j.format !== 'jahreskalender-google') throw new Error('Unter dieser Adresse antwortet nicht das Jahreskalender-Skript.');
       const cals = (j.calendars || []).map(c => ({ name: C.cleanTitle(c.name) || 'Google-Kalender', ev: (c.ev || []).filter(e => e && e.s).map(e => ({ s: e.s, e: e.e || e.s, n: C.cleanTitle(e.n) || '(ohne Titel)', t: e.t || '' })) }));
       const p0 = prof(); p0.taskRepeat = p0.taskRepeat || {};
+      rememberTasks(p0, j.tasks);
       const tl = C.parseTasksJSON(j.tasks || {}, 'Aufgaben', p0.taskRepeat);
       learnRepeat(p0, tl.learned, j.tasks);
       cals.push(...tl);
@@ -572,6 +575,34 @@
     if (gsync.auto === 'start') return true;
     return !gsync.last || new Date(gsync.last).toDateString() !== new Date().toDateString() || Date.now() - gsync.last > 6 * 36e5;
   }
+  // Google verrät über die Schnittstelle nicht, ob eine Aufgabe wiederkehrt, und schickt nur das aktuelle Vorkommen.
+  // Deshalb merkt sich der Kalender bei jedem Abgleich, an welchen Tagen eine Aufgabe fällig war. Sobald eine Aufgabe
+  // an drei Tagen (oder an zwei Tagen direkt hintereinander) vorkam, werden diese Tage mitgeschickt – die Wiederholung (täglich, wöchentlich …)
+  // erkennt der Kalender dann selbst. Ganz ohne Zutun, nach zwei bis drei Tagen Nutzung.
+  function rememberTasks(p, tasks) {
+    const hist = p.taskHist = p.taskHist && typeof p.taskHist === 'object' ? p.taskHist : {};
+    const lists = (tasks && tasks.items) || [];
+    const day = t => typeof t.due === 'string' ? t.due.slice(0, 10) : '';
+    lists.forEach(l => (l.items || []).forEach(t => {
+      const d = day(t), k = C.taskKey(C.cleanTitle(t.title)); if (!d || !k) return;
+      const h = hist[k] = Array.isArray(hist[k]) ? hist[k] : [];
+      if (!h.includes(d)) { h.push(d); h.sort(); }
+    }));
+    const old = C.addDays(todayISO(), -120);
+    Object.keys(hist).forEach(k => { hist[k] = hist[k].filter(d => d >= old).slice(-12); if (!hist[k].length) delete hist[k]; });
+    // gemerkte Tage als erledigte Vorkommen ergänzen
+    lists.forEach(l => {
+      const items = l.items || [], extra = [];
+      const have = new Set(items.map(t => C.taskKey(C.cleanTitle(t.title)) + '|' + day(t)));
+      items.forEach(t => {
+        const k = C.taskKey(C.cleanTitle(t.title)), h = hist[k];
+        if (!h || !(h.length >= 3 || (h.length === 2 && C.diffDays(h[0], h[1]) === 1))) return;   // drei Tage – oder zwei Tage direkt hintereinander
+        t.task_recurrence_id = t.task_recurrence_id || 'verlauf:' + k;
+        h.forEach(d => { if (!have.has(k + '|' + d)) { have.add(k + '|' + d); extra.push({ title: t.title, due: d + 'T00:00:00.000Z', status: 'completed', task_recurrence_id: t.task_recurrence_id }); } });
+      });
+      items.push(...extra);
+    });
+  }
   // Aus dem Verlauf erkannte Wiederholungen merken (bestehende, ggf. selbst gewählte bleiben)
   function learnRepeat(p, learned) {
     Object.keys(learned || {}).forEach(k => { if (!p.taskRepeat[k]) p.taskRepeat[k] = Object.assign({ n: k }, learned[k]); });
@@ -581,8 +612,8 @@
   function repeatBox(p) {
     const tr = p.taskRepeat || {}, keys = Object.keys(tr).sort((x, y) => tr[x].n.localeCompare(tr[y].n, 'de'));
     const sel = (id, v) => `<select data-rep="${esc(id)}">${REP_OPTS.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-    return `<details class="repBox" id="repBox"${!keys.length || ui.repOpen ? ' open' : ''}><summary><b>🔁 Wiederkehrende Aufgaben</b> <small class="muted">(${keys.length})</small></summary>
-      <p class="small">Google gibt beim Abgleich nicht heraus, ob eine Aufgabe täglich oder wöchentlich wiederkommt. Trag hier ein, welche Aufgaben sich wiederholen – dann stehen sie an jedem fälligen Tag im Kalender, auch wenn du sie heute schon abgehakt hast.</p>
+    return `<details class="repBox" id="repBox"${ui.repOpen ? ' open' : ''}><summary><b>🔁 Wiederkehrende Aufgaben</b> <small class="muted">(${keys.length})</small></summary>
+      <p class="small">Wiederkehrende Aufgaben erkennt der Kalender selbst: Er merkt sich bei jedem Abgleich, wann eine Aufgabe fällig war. Tägliche Aufgaben stehen so schon ab dem zweiten Tag an jedem Tag, wöchentliche nach drei Wochen. Hier siehst du, was erkannt wurde – ändern musst du nichts, kannst es aber, z. B. um eine Aufgabe sofort als „täglich“ festzulegen.</p>
       ${keys.length ? `<ul class="repList">${keys.map(k => `<li><span>${esc(tr[k].n)}</span>${sel(k, repVal(tr[k]))}</li>`).join('')}</ul>` : ''}
       <div class="repAdd"><input id="repName" list="repTitles" placeholder="Aufgabe, z. B. Gabapentin" autocomplete="off"><datalist id="repTitles">${(gsync.titles || []).map(t => `<option value="${esc(t)}">`).join('')}</datalist>
         ${sel('__neu', 'DAILY').replace('data-rep="__neu"', 'id="repNew"')}<button class="btn" id="repAddBtn">Hinzufügen</button></div></details>`;
@@ -1314,7 +1345,7 @@
           <p><b>Geburtstage:</b> Name und Geburtsdatum mit Jahr – das Alter wird jedes Jahr neu berechnet. Mit „Kurzname“ legst du fest, was im Kalender steht.</p>
           <p><b>Termine:</b> einmalig oder jährlich, auch über mehrere Tage (z. B. „Ramadan“ oder eine Messe). Die Art „freier Tag“ macht z. B. Brückentage arbeitsfrei, „Arbeitstag“ das Gegenteil.</p>
           <p><b>Tagesübersicht beim Start:</b> Beim ersten Öffnen am Tag zeigt der Kalender, was heute und morgen ansteht – Feiertage, Termine, Geburtstage, Google-Termine und -Aufgaben mit Uhrzeit, Abwesenheiten – und die Geburtstage der nächsten Tage. Ist nichts los, erscheint sie nicht. Unter Einstellungen → „Was im Kalender erscheint“ wählst du „einmal am Tag“, „bei jedem Start“ oder „nie“; dort kannst du sie auch jederzeit aufrufen.</p>
-          <p><b>Automatisch mit Google abgleichen:</b> Mit einem kleinen Skript in deinem eigenen Google-Konto holt sich der Kalender Termine, Aufgaben und die Geburtstage aus Google Kontakte selbst – beim Start und auf Knopfdruck. Die Anleitung mit dem Skript findest du unter Einstellungen → „💾 Daten sichern, übertragen und Google-Kalender“ → „Anleitung und Skript“. Adresse und Schlüssel bleiben nur auf dem jeweiligen Gerät. Weil Google beim Abgleich nicht verrät, ob eine Aufgabe täglich oder wöchentlich wiederkommt, trägst du solche Aufgaben (z. B. Gabapentin – täglich) dort unter „🔁 Wiederkehrende Aufgaben“ einmal ein.</p>
+          <p><b>Automatisch mit Google abgleichen:</b> Mit einem kleinen Skript in deinem eigenen Google-Konto holt sich der Kalender Termine, Aufgaben und die Geburtstage aus Google Kontakte selbst – beim Start und auf Knopfdruck. Die Anleitung mit dem Skript findest du unter Einstellungen → „💾 Daten sichern, übertragen und Google-Kalender“ → „Anleitung und Skript“. Adresse und Schlüssel bleiben nur auf dem jeweiligen Gerät. Weil Google beim Abgleich nicht verrät, ob eine Aufgabe täglich oder wöchentlich wiederkommt, merkt sich der Kalender bei jedem Abgleich die Fälligkeitstage und erkennt tägliche und wöchentliche Aufgaben nach ein paar Tagen selbst.</p>
           <p><b>Google-Kalender und Aufgaben:</b> Unter Einstellungen → „💾 Daten sichern, übertragen und Google-Kalender“ liest du die Export-Datei aus dem Google-Kalender (ZIP oder .ics) und deine Google-Aufgaben aus Google Takeout ein. Die Termine stehen dann im Kalender und im PDF, Aufgaben mit » davor. Mit den Knöpfen <b>📅 Google</b> und <b>» Aufgaben</b> oben im Kalender blendest du sie mit einem Klick ein und aus; <b>🔁 Wiederkehrend</b> blendet nur die täglichen, wöchentlichen usw. Aufgaben aus, die einmaligen bleiben stehen, in den Einstellungen auch jeden Kalender einzeln. Uhrzeit und Kalendername stehen im Tagesfenster. Neu einlesen ersetzt den gleichnamigen Kalender, so entstehen keine doppelten Einträge.</p>
           <p><b>Abwesenheit:</b> Personen mit Farbe und Urlaubsanspruch anlegen, dann Zeiträume mit Grund (Urlaub, Gleittage, Sonderurlaub, Krank) und optional einem Kommentar wie „Dubai“ eintragen.</p>
           <p><b>Schulferien:</b> sind für alle Bundesländer mitgeliefert und werden für fehlende Jahre automatisch aus dem Internet geladen. Hier kannst du sie prüfen, nachladen oder von Hand ändern.</p>
