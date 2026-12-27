@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.77';
+  const APP_VERSION = '1.0.78';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -446,6 +446,10 @@
       <div class="btnrow"><button class="btn primary" id="gsNow">Jetzt abgleichen</button>
         <select id="gsAuto" aria-label="Automatisch abgleichen" title="Wann automatisch abgleichen?"><option value="tag"${(gsync.auto || 'tag') === 'tag' ? ' selected' : ''}>automatisch beim Start</option><option value="start"${gsync.auto === 'start' ? ' selected' : ''}>bei jedem Start</option><option value="aus"${gsync.auto === 'aus' ? ' selected' : ''}>nur auf Knopfdruck</option></select></div>
       ${list ? `<ul class="extList">${list}</ul>` : ''}
+      <details class="small help tipRep"><summary>💡 Tipp: tägliche und andere wiederkehrende Aufgaben</summary>
+        <p>Google verrät beim Abgleich nicht, ob eine Aufgabe wiederkehrt. Schreib die Wiederholung deshalb einfach mit in den Namen der Aufgabe bei Google, z. B. <b>„Gabapentin täglich“</b> oder <b>„Müll alle 2 Wochen“</b>. Dann steht sie an jedem fälligen Tag im Kalender – das Stichwort selbst wird nicht angezeigt.</p>
+        <p>Erkannt werden: <i>täglich, jeden Tag, alle 2 Tage, wöchentlich, jede Woche, alle 2 Wochen, 14-tägig, monatlich, jeden Monat, alle 3 Monate, vierteljährlich, halbjährlich, jährlich, jedes Jahr</i>. Klammern oder Bindestriche stören nicht.</p>
+        <p>Ohne Stichwort lernt der Kalender die Wiederholung nach ein paar Tagen selbst. Ein- und ausblenden kannst du wiederkehrende Aufgaben oben im Kalender mit <b>🔁 Wiederkehrend</b>.</p></details>
       <p class="small gsMore"><button class="linkBtn" id="gsOff">Verbindung trennen</button> · <button class="linkBtn" id="extImp">zusätzlich per Datei einlesen</button> · <a href="google-sync.html" target="_blank" rel="noopener">Anleitung &amp; Skript</a></p>
       ${fileInput}</div>`;
     return `<div class="subSec" id="gsyncCard"><h4>🔄 Google-Kalender, Aufgaben und Geburtstage${isPro() ? '' : proTag}</h4>
@@ -462,6 +466,10 @@
           <button class="btn" id="extImp">Datei wählen</button>${fileHelp}</div>
       </div>
       ${list ? `<ul class="extList">${list}</ul>` : ''}
+      <details class="small help tipRep"><summary>💡 Tipp: tägliche und andere wiederkehrende Aufgaben</summary>
+        <p>Google verrät beim Abgleich nicht, ob eine Aufgabe wiederkehrt. Schreib die Wiederholung deshalb einfach mit in den Namen der Aufgabe bei Google, z. B. <b>„Gabapentin täglich“</b> oder <b>„Müll alle 2 Wochen“</b>. Dann steht sie an jedem fälligen Tag im Kalender – das Stichwort selbst wird nicht angezeigt.</p>
+        <p>Erkannt werden: <i>täglich, jeden Tag, alle 2 Tage, wöchentlich, jede Woche, alle 2 Wochen, 14-tägig, monatlich, jeden Monat, alle 3 Monate, vierteljährlich, halbjährlich, jährlich, jedes Jahr</i>. Klammern oder Bindestriche stören nicht.</p>
+        <p>Ohne Stichwort lernt der Kalender die Wiederholung nach ein paar Tagen selbst. Ein- und ausblenden kannst du wiederkehrende Aufgaben oben im Kalender mit <b>🔁 Wiederkehrend</b>.</p></details>
       ${fileInput}</div>`;
   }
   function extCardEvents(p) {
@@ -1367,7 +1375,8 @@
           <p><b>Geburtstage:</b> Name und Geburtsdatum mit Jahr – das Alter wird jedes Jahr neu berechnet. Mit „Kurzname“ legst du fest, was im Kalender steht.</p>
           <p><b>Termine:</b> einmalig oder jährlich, auch über mehrere Tage (z. B. „Ramadan“ oder eine Messe). Die Art „freier Tag“ macht z. B. Brückentage arbeitsfrei, „Arbeitstag“ das Gegenteil.</p>
           <p><b>Tagesübersicht beim Start:</b> Beim ersten Öffnen am Tag zeigt der Kalender, was heute und morgen ansteht – Feiertage, Termine, Geburtstage, Google-Termine und -Aufgaben mit Uhrzeit, Abwesenheiten – und die Geburtstage der nächsten Tage. Ist nichts los, erscheint sie nicht. Unter Einstellungen → „Was im Kalender erscheint“ wählst du „einmal am Tag“, „bei jedem Start“ oder „nie“; dort kannst du sie auch jederzeit aufrufen.</p>
-          <p><b>Automatisch mit Google abgleichen:</b> Mit einem kleinen Skript in deinem eigenen Google-Konto holt sich der Kalender Termine, Aufgaben und die Geburtstage aus Google Kontakte selbst – beim Start und auf Knopfdruck. Die Anleitung mit dem Skript findest du unter Einstellungen → „💾 Daten sichern, übertragen und Google-Kalender“ → „Anleitung und Skript“. Adresse und Schlüssel bleiben nur auf dem jeweiligen Gerät. Weil Google beim Abgleich nicht verrät, ob eine Aufgabe täglich oder wöchentlich wiederkommt, merkt sich der Kalender bei jedem Abgleich die Fälligkeitstage und erkennt tägliche und wöchentliche Aufgaben nach ein paar Tagen selbst. Sofort klappt es, wenn die Wiederholung im Namen der Aufgabe steht, z. B. „Gabapentin täglich“, „Müll alle 2 Wochen“ oder „Zählerstand monatlich“ – das Stichwort wird im Kalender nicht mit angezeigt.</p>
+          <p><b>Automatisch mit Google abgleichen:</b> Mit einem kleinen Skript in deinem eigenen Google-Konto holt sich der Kalender Termine, Aufgaben und die Geburtstage aus Google Kontakte selbst – beim Start und auf Knopfdruck. Die Anleitung mit dem Skript findest du unter Einstellungen → „💾 Daten sichern, übertragen und Google-Kalender“ → „Anleitung und Skript“. Adresse und Schlüssel bleiben nur auf dem jeweiligen Gerät. Weil Google beim Abgleich nicht verrät, ob eine Aufgabe täglich oder wöchentlich wiederkommt, merkt sich der Kalender bei jedem Abgleich die Fälligkeitstage und erkennt tägliche und wöchentliche Aufgaben nach ein paar Tagen selbst.</p>
+          <p><b>Wiederkehrende Google-Aufgaben:</b> Schreib die Wiederholung mit in den Namen der Aufgabe bei Google, z. B. „Gabapentin täglich“, „Gelee Zähne wöchentlich“, „Müll alle 2 Wochen“ oder „Zählerstand monatlich“. Dann steht die Aufgabe sofort an jedem fälligen Tag im Kalender und im PDF; das Stichwort wird nicht angezeigt. Erkannt werden täglich, jeden Tag, alle 2 Tage, wöchentlich, jede Woche, alle 2 Wochen, 14-tägig, monatlich, jeden Monat, alle 3 Monate, vierteljährlich, halbjährlich, jährlich und jedes Jahr. Ohne Stichwort lernt der Kalender die Wiederholung nach ein paar Tagen selbst. Mit <b>🔁 Wiederkehrend</b> oben im Kalender blendest du solche Aufgaben aus und wieder ein, die einmaligen bleiben stehen.</p>
           <p><b>Google-Kalender und Aufgaben:</b> Unter Einstellungen → „💾 Daten sichern, übertragen und Google-Kalender“ liest du die Export-Datei aus dem Google-Kalender (ZIP oder .ics) und deine Google-Aufgaben aus Google Takeout ein. Die Termine stehen dann im Kalender und im PDF, Aufgaben mit » davor. Mit den Knöpfen <b>📅 Google</b> und <b>» Aufgaben</b> oben im Kalender blendest du sie mit einem Klick ein und aus; <b>🔁 Wiederkehrend</b> blendet nur die täglichen, wöchentlichen usw. Aufgaben aus, die einmaligen bleiben stehen, in den Einstellungen auch jeden Kalender einzeln. Uhrzeit und Kalendername stehen im Tagesfenster. Neu einlesen ersetzt den gleichnamigen Kalender, so entstehen keine doppelten Einträge.</p>
           <p><b>Abwesenheit:</b> Personen mit Farbe und Urlaubsanspruch anlegen, dann Zeiträume mit Grund (Urlaub, Gleittage, Sonderurlaub, Krank) und optional einem Kommentar wie „Dubai“ eintragen.</p>
           <p><b>Schulferien:</b> sind für alle Bundesländer mitgeliefert und werden für fehlende Jahre automatisch aus dem Internet geladen. Hier kannst du sie prüfen, nachladen oder von Hand ändern.</p>
