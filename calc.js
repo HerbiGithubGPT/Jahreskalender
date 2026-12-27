@@ -394,6 +394,28 @@
     if (rule.f === 'MONTHLY') { const t = +d.slice(5, 7) - 1 + i, yy = +d.slice(0, 4) + Math.floor(t / 12), mm = t % 12 + 1; return iso(yy, mm, Math.min(+d.slice(8, 10), daysInMonth(yy, mm))); }
     return iso(+d.slice(0, 4) + i, +d.slice(5, 7), Math.min(+d.slice(8, 10), daysInMonth(+d.slice(0, 4) + i, +d.slice(5, 7))));
   }
+  // Trick: Steht die Wiederholung im Titel („Gabapentin täglich“), gilt sie sofort – Google selbst verrät sie ja nicht.
+  // Das Stichwort wird aus dem angezeigten Titel entfernt.
+  const TITLE_RULES = [
+    [/\b(?:vierteljährlich|quartalsweise)\b/i, () => ({ f: 'MONTHLY', i: 3 })],
+    [/\bhalbjährlich\b/i, () => ({ f: 'MONTHLY', i: 6 })],
+    [/\b(?:14-?tägig|vierzehntägig|zweiwöchentlich)\b/i, () => ({ f: 'WEEKLY', i: 2 })],
+    [/\balle\s+(\d{1,2})\s+tage?n?\b/i, m => +m[1] > 1 ? { f: 'DAILY', i: +m[1] } : { f: 'DAILY' }],
+    [/\balle\s+(\d{1,2})\s+wochen?\b/i, m => +m[1] > 1 ? { f: 'WEEKLY', i: +m[1] } : { f: 'WEEKLY' }],
+    [/\balle\s+(\d{1,2})\s+monate?n?\b/i, m => +m[1] > 1 ? { f: 'MONTHLY', i: +m[1] } : { f: 'MONTHLY' }],
+    [/\b(?:täglich|jeden\s+tag)\b/i, () => ({ f: 'DAILY' })],
+    [/\b(?:wöchentlich|jede\s+woche)\b/i, () => ({ f: 'WEEKLY' })],
+    [/\b(?:monatlich|jeden\s+monat)\b/i, () => ({ f: 'MONTHLY' })],
+    [/\b(?:jährlich|jedes\s+jahr)\b/i, () => ({ f: 'YEARLY' })]
+  ];
+  function titleRule(n) {
+    for (const [re, mk] of TITLE_RULES) {
+      const m = re.exec(n); if (!m) continue;
+      const clean = n.replace(re, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–,:;]+|[\s\-–,:;]+$/g, '').trim();
+      return { rule: mk(m), n: clean || n };
+    }
+    return null;
+  }
   function parseTasksJSON(obj, fallbackName, rules) {
     rules = rules || {};
     const lists = [], learned = {};
@@ -403,13 +425,15 @@
       if (Array.isArray(o)) return o.forEach(x => walk(x, listName));
       if (Array.isArray(o.items) && (o.kind === 'tasks#taskList' || (o.title && o.items.some(x => x && (x.due || x.scheduled_time || x.kind === 'tasks#task'))))) {
         const l = { name: o.title || listName || fallbackName || 'Aufgaben', ev: [] }; lists.push(l);
-        const series = {};
+        const series = {}, byTitle = {};
         o.items.forEach(t => {
           if (!t || t.deleted) return;
           const w = taskWhen(t); if (!w) return;
           const open = String(t.status || '').toLowerCase() !== 'completed' && !t.completed;
-          const n = noEmoji(t.title || '').replace(/\s+/g, ' ').trim() || '(ohne Titel)';
-          const key = taskKey(n), sid = rules[key] ? 'titel:' + key : t.task_recurrence_id;
+          let n = noEmoji(t.title || '').replace(/\s+/g, ' ').trim() || '(ohne Titel)';
+          const tr = titleRule(n);
+          if (tr) { n = tr.n; byTitle[taskKey(n)] = tr.rule; }
+          const key = taskKey(n), sid = tr || rules[key] ? 'titel:' + key : t.task_recurrence_id;
           if (sid) { (series[sid] = series[sid] || []).push({ w, open, n, key }); return; }
           if (open) l.ev.push({ s: w.d, e: w.d, n, t: w.t, k: 'a' });
         });
@@ -417,8 +441,8 @@
           const open = v.filter(x => x.open).sort((a, b) => a.w.d < b.w.d ? -1 : 1);
           const dates = [...new Set(v.map(x => x.w.d))].sort();
           const key = v[0].key, found = taskRule(dates);
-          if (found) learned[key] = Object.assign({ n: v[v.length - 1].n }, found);
-          const rule = rules[key] || found;
+          if (found && !byTitle[key]) learned[key] = Object.assign({ n: v[v.length - 1].n }, found);
+          const rule = byTitle[key] || rules[key] || found;
           if (!open.length) {
             // Zuletzt erledigt: Google legt das nächste Vorkommen oft erst später an.
             // Läuft die Serie noch (letztes Vorkommen kürzlich), ab dem nächsten fälligen Tag weiterführen.
@@ -649,6 +673,6 @@
 
   const api = { DAY, iso, parseISO, toISO, addDays, dow, diffDays, yearOf, daysInMonth, isLeap, WD, WD_LONG, MONTHS,
     FERIEN_TYPES, BUNDESLAENDER, HOLIDAY_KEYS, HOLIDAY_DEFAULT_FREE, HOLIDAYS_BY_STATE, holidaysForState, easter, holidays, moonPhases, seasonJD, jdToLocal,
-    isoWeek, SONNE_ORTE, SONNE_HAUPTSTADT, sunPlace, sunTimes, dayLen, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, taskKey, cleanTitle: v => noEmoji(v).replace(/\s+/g, ' ').trim(), parseICS, parseTasksJSON, externInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
+    isoWeek, SONNE_ORTE, SONNE_HAUPTSTADT, sunPlace, sunTimes, dayLen, absenceTip, absenceDays, workLabel, absBar, ferBar, terminInYear, birthdayInYear, taskKey, titleRule, cleanTitle: v => noEmoji(v).replace(/\s+/g, ' ').trim(), parseICS, parseTasksJSON, externInYear, ferienRanges, workdayMap, absenceStats, overlaps, buildYear, fmt };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);
