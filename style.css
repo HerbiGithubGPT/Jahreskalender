@@ -318,3 +318,12 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
 .repList li span { flex: 1; }
 .repAdd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .repAdd input { flex: 1 1 220px; }
+
+.linkBtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent, #2f6fb0); text-decoration: underline; cursor: pointer; }
+.gsStatus { margin: 4px 0 10px; } .gsMore { margin-top: 10px; color: var(--muted); }
+.gsChoice { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+.gsOpt { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.gsOpt p { margin: 6px 0; } .gsOpt details { margin-top: 6px; } .gsOpt .fld { display: block; margin: 8px 0; }
+.tagRec { font-size: .75em; background: #e3f1e6; color: #1e6b34; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
+details.help { margin-top: 8px; } details.help p { margin: 6px 0; }
+@media (max-width: 700px) { .gsChoice { grid-template-columns: 1fr; } }

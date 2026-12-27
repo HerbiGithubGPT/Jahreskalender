@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.75';
+  const APP_VERSION = '1.0.76';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -425,22 +425,44 @@
   }
   // ---------------------------------------------------------------- Ort für die Sonnenzeiten (Einstellungen)
   // ---------------------------------------------------------------- Import aus dem Google-Kalender (Datei, bleibt auf dem Gerät)
+  // Google-Bereich in den Einstellungen: verbunden → nur Status, Knöpfe und Kalenderliste;
+  // nicht verbunden → zwei klare Wege (automatisch oder per Datei). Lange Erklärungen nur zum Aufklappen.
   function extCard(p) {
+    const on = !!(gsync.url && gsync.key);
+    const last = gsync.last ? new Date(gsync.last).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nie';
     const list = (p.extern || []).map((c, i) => {
       const nA = c.ev.filter(e => e.k === 'a').length, nB = c.ev.filter(e => e.k === 'b').length, nT = c.ev.length - nA - nB;
-      const what = [nT ? nT + (nT === 1 ? ' Termin' : ' Termine') : '', nA ? nA + (nA === 1 ? ' Aufgabe' : ' Aufgaben') : '', nB ? nB + (nB === 1 ? ' Geburtstag' : ' Geburtstage') : ''].filter(Boolean).join(', ') || 'keine aktuellen Einträge (nur ältere)';
-      return `<li><label class="chk"><input type="checkbox" data-extOn="${i}"${c.on !== false ? ' checked' : ''}><span><b>${esc(c.name)}</b> <small>${what}${c.src === 'sync' ? ' · automatisch von Google' : c.at ? ' · importiert am ' + esc(new Date(c.at).toLocaleDateString('de-DE')) : ''}</small></span></label>
-        <button class="btn sm danger" data-extDel="${i}" aria-label="${esc(c.name)} entfernen">Entfernen</button></li>`;
+      const what = [nT ? nT + (nT === 1 ? ' Termin' : ' Termine') : '', nA ? nA + (nA === 1 ? ' Aufgabe' : ' Aufgaben') : '', nB ? nB + (nB === 1 ? ' Geburtstag' : ' Geburtstage') : ''].filter(Boolean).join(' · ') || 'keine aktuellen Einträge';
+      return `<li><label class="chk"><input type="checkbox" data-extOn="${i}"${c.on !== false ? ' checked' : ''}><span><b>${esc(c.name)}</b> <small>${what}${c.src === 'sync' ? '' : c.at ? ' · Datei vom ' + esc(new Date(c.at).toLocaleDateString('de-DE')) : ''}</small></span></label>
+        ${c.src === 'sync' ? '' : `<button class="btn sm danger" data-extDel="${i}" aria-label="${esc(c.name)} entfernen">Entfernen</button>`}</li>`;
     }).join('');
-    return gsyncCard() + `<div class="subSec" id="extCard"><h4>📅 Google-Kalender und Aufgaben per Datei${isPro() ? '' : proTag}</h4>
-      <p class="small">Lade deine Termine aus dem Google-Kalender als Datei herunter und lies sie hier ein. Sie erscheinen im Kalender und im PDF und lassen sich jederzeit ein- und ausblenden – oben im Kalender mit <b>📅 Google</b>, <b>» Aufgaben</b> und <b>🔁 Wiederkehrend</b> (tägliche, wöchentliche … Aufgaben) oder hier für jeden Kalender einzeln. Deine eigenen Einträge bleiben unverändert. Die Daten bleiben auf diesem Gerät.</p>
-      <details class="small"><summary><b>So bekommst du die Datei</b></summary>
-        <p><b>Termine:</b> Am Computer <b>calendar.google.com</b> öffnen → Zahnrad ⚙ oben rechts → <b>Einstellungen</b> → links <b>„Importieren &amp; Exportieren“</b> → <b>„Exportieren“</b>. Die ZIP-Datei musst du nicht entpacken.</p>
-        <p><b>Aufgaben:</b> <b>takeout.google.com</b> → „Alle Auswahl aufheben“ → nur <b>„Tasks“</b> anhaken → „Nächster Schritt“ → „Export erstellen“. Die heruntergeladene ZIP-Datei hier einlesen. Übernommen werden offene Aufgaben mit Datum.</p>
-        <p>Nach Änderungen im Google-Kalender einfach neu exportieren und wieder einlesen: Ein Kalender mit gleichem Namen wird dabei ersetzt, es entstehen keine doppelten Einträge.</p></details>
+    const fileHelp = `<details class="small help"><summary>ⓘ So bekommst du die Datei</summary>
+        <p><b>Termine:</b> am Computer <b>calendar.google.com</b> → Zahnrad ⚙ → Einstellungen → „Importieren &amp; Exportieren“ → „Exportieren“. Die ZIP-Datei nicht entpacken.</p>
+        <p><b>Aufgaben:</b> <b>takeout.google.com</b> → „Alle Auswahl aufheben“ → nur „Tasks“ anhaken → „Export erstellen“.</p>
+        <p>Neu einlesen ersetzt den gleichnamigen Kalender – es entstehen keine doppelten Einträge.</p></details>`;
+    const fileInput = `<input type="file" id="extFile" accept=".ics,.zip,.json,text/calendar,application/zip,application/json" multiple hidden>`;
+    if (on) return `<div class="subSec" id="gsyncCard"><h4>🔄 Google${isPro() ? '' : proTag}</h4>
+      <p class="gsStatus">✔ verbunden · letzter Abgleich: <b>${esc(last)}</b>${gsync.err ? ` · <span class="warnTxt">⚠ ${esc(gsync.err)}</span>` : ''}</p>
+      <div class="btnrow"><button class="btn primary" id="gsNow">Jetzt abgleichen</button>
+        <select id="gsAuto" aria-label="Automatisch abgleichen" title="Wann automatisch abgleichen?"><option value="tag"${(gsync.auto || 'tag') === 'tag' ? ' selected' : ''}>automatisch beim Start</option><option value="start"${gsync.auto === 'start' ? ' selected' : ''}>bei jedem Start</option><option value="aus"${gsync.auto === 'aus' ? ' selected' : ''}>nur auf Knopfdruck</option></select></div>
       ${list ? `<ul class="extList">${list}</ul>` : ''}
-      <div class="btnrow"><button class="btn primary" id="extImp">Datei einlesen (.zip, .ics, .json)</button>
-        <input type="file" id="extFile" accept=".ics,.zip,.json,text/calendar,application/zip,application/json" multiple hidden></div></div>`;
+      <p class="small gsMore"><button class="linkBtn" id="gsOff">Verbindung trennen</button> · <button class="linkBtn" id="extImp">zusätzlich per Datei einlesen</button> · <a href="google-sync.html" target="_blank" rel="noopener">Anleitung &amp; Skript</a></p>
+      ${fileInput}</div>`;
+    return `<div class="subSec" id="gsyncCard"><h4>🔄 Google-Kalender, Aufgaben und Geburtstage${isPro() ? '' : proTag}</h4>
+      <div class="gsChoice">
+        <div class="gsOpt"><b>Automatisch abgleichen</b> <span class="tagRec">empfohlen</span>
+          <p class="small">Einmal einrichten, dann holt sich der Kalender alles selbst.</p>
+          <p class="small"><a href="google-sync.html" target="_blank" rel="noopener">Anleitung und Skript öffnen</a></p>
+          <details class="small"><summary>Adresse und Schlüssel eintragen</summary>
+            <label class="fld"><span>Web-App-Adresse</span><input id="gsUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+            <label class="fld"><span>Schlüssel</span><input id="gsKey" type="text" placeholder="aus dem Protokoll des Skripts" autocomplete="off" spellcheck="false"></label>
+            <button class="btn primary" id="gsOn">Verbinden</button></details></div>
+        <div class="gsOpt"><b>Oder per Datei einlesen</b>
+          <p class="small">Export aus Google herunterladen und hier einlesen.</p>
+          <button class="btn" id="extImp">Datei wählen</button>${fileHelp}</div>
+      </div>
+      ${list ? `<ul class="extList">${list}</ul>` : ''}
+      ${fileInput}</div>`;
   }
   function extCardEvents(p) {
     gsyncCardEvents();
