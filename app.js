@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const C = window.Calc;
-  const APP_VERSION = '1.0.78';
+  const APP_VERSION = '1.0.79';
   const KEY_DATA = 'jk-daten-v1', KEY_FERIEN = 'jk-ferien-v1', KEY_UI = 'jk-ui-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -169,6 +169,25 @@
   const rebuild = () => { Y = C.buildYear(data.year, prof(), ferienAll()); };
 
   // ---------------------------------------------------------------- Hilfen
+  // Darstellung: hell (Standard), dunkel oder wie am Gerät
+  function applyTheme() {
+    const t = ui.theme || 'hell';
+    const dark = t === 'dunkel' || (t === 'system' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('dark', dark);
+  }
+  if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener && mq.addEventListener('change', () => { if ((ui.theme || 'hell') === 'system') applyTheme(); }); }
+
+  // „App teilen“: Teilen-Fenster des Geräts, sonst Link in die Zwischenablage
+  const APP_URL = 'https://herbigithubgpt.github.io/Jahreskalender/';
+  const PLAY_URL = 'https://play.google.com/store/apps/details?id=de.jahreskalender.app';
+  async function shareApp() {
+    const url = inApp() ? PLAY_URL : APP_URL;
+    try { if (navigator.share) { await navigator.share({ title: 'Jahreskalender', text: 'Jahreskalender & Urlaubsplaner – Jahresübersicht mit Feiertagen, Ferien und Urlaubsplanung', url }); return; } }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); toast('Der Link zum Kalender ist kopiert. Du kannst ihn jetzt einfügen.'); }
+    catch (e) { toast('Bitte kopiere diesen Link: ' + url); }
+  }
+
   function toast(msg, err) {
     const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
     clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'toast', err ? 6000 : 3000);
@@ -1134,6 +1153,11 @@
         <div class="btnrow"><button class="btn primary" id="dExp">Daten exportieren</button><button class="btn" id="dImp">Daten importieren</button><input type="file" id="dFile" accept=".json,application/json" hidden>
         <button class="btn danger" id="dReset">Alles löschen</button></div>
         ${extCard(p)}</section>
+      <section class="card" id="stTeilen"><h3>🎨 Darstellung und Weitersagen</h3>
+        <div class="row remRow"><label for="themeSel"><b>Darstellung</b> <small class="muted">– die PDF-Ausgabe bleibt immer hell</small></label>
+          <select id="themeSel"><option value="hell"${(ui.theme || 'hell') === 'hell' ? ' selected' : ''}>hell</option><option value="dunkel"${ui.theme === 'dunkel' ? ' selected' : ''}>dunkel</option><option value="system"${ui.theme === 'system' ? ' selected' : ''}>wie am Gerät</option></select></div>
+        <p class="small">Du findest den Kalender hilfreich? Dann erzähl es weiter. Die Einführung für neue Nutzer kannst du dir jederzeit noch einmal ansehen.</p>
+        <div class="btnrow"><button class="btn" id="tTeilen">App teilen</button>${inApp() ? `<a class="btn" href="${PLAY_URL}" target="_blank" rel="noopener">⭐ Im Play Store bewerten</a>` : ''}<button class="btn" id="tEinf">Einführung erneut ansehen</button></div></section>
       <p class="small muted">Jahreskalender Web ${APP_VERSION} · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>`;
     const set = (id, fn) => { $(id).onchange = e => { fn(e.target.value.trim()); commit(); }; };
     set('#pName', v => p.name = v || 'Profil'); set('#pTitle', v => p.title = v); set('#pLeg1', v => p.legend[0] = v); set('#pLeg2', v => p.legend[1] = v);
@@ -1174,6 +1198,9 @@
     $('#pCopy').onclick = () => { if (!isPro()) return proDialog('Mehrere Profile'); const np = JSON.parse(JSON.stringify(p)); np.id = 'p' + Date.now().toString(36); np.name = p.name + ' (Kopie)'; data.profiles.push(np); data.activeProfile = np.id; commit('Profil kopiert.'); };
     $('#pDel').onclick = () => { if (!confirmBox('Profil „' + p.name + '“ mit allen Einträgen löschen?')) return; const bf = JSON.stringify(data); data.profiles = data.profiles.filter(x => x !== p); data.activeProfile = data.profiles[0].id; commitUndo('Profil gelöscht.', bf); };
     $('#dExp').onclick = exportData;
+    $('#tTeilen').onclick = shareApp;
+    $('#themeSel').onchange = e => { ui.theme = e.target.value; saveUI(); applyTheme(); };
+    $('#tEinf').onclick = welcomeDialog;
     $('#dImp').onclick = () => $('#dFile').click();
     $('#dFile').onchange = e => { importData(e.target.files[0]); e.target.value = ''; };
     $('#dReset').onclick = () => safetyDialog('Alles löschen?', '<b>Alle Profile und Einträge in diesem Browser werden gelöscht.</b> Das lässt sich nicht rückgängig machen.', 'Löschen',
@@ -1405,6 +1432,8 @@
         <details><summary>Wie bekomme ich meine Daten aufs Handy oder einen anderen PC?</summary><p>Am alten Gerät exportieren, die Datei aufs neue Gerät bringen (z. B. per E-Mail) und dort unter Einstellungen → „Daten importieren“ einlesen.</p></details>
         <details><summary>Die Schulferien fehlen.</summary><p>Mitgeliefert sind die Ferien bis etwa 2030 (je nachdem, wie weit die Länder sie festgelegt haben). Für spätere Jahre lädt die App sie aus dem Internet, sobald du online bist – oft sind sie aber noch gar nicht veröffentlicht. Über dem Kalender erscheint dann ein Hinweis mit „Jetzt laden“ und „Von Hand eintragen“.</p></details>
         <details><summary>Warum hat der Abwesenheitsbalken am Wochenende eine Lücke?</summary><p>Weil dort kein Urlaubstag verbraucht wird. So zeigt der Balken genau die gezählten Tage. Wer lieber durchgehende Balken möchte: Einstellungen → „Was im Kalender erscheint“ → Häkchen bei „Abwesenheitsbalken an freien Tagen unterbrechen“ entfernen.</p></details>
+        <details><summary>Kann ich den Kalender dunkel anzeigen?</summary><p>Ja: Einstellungen → „🎨 Darstellung und Weitersagen“ → Darstellung. Zur Wahl stehen hell, dunkel und „wie am Gerät“. Die PDF-Ausgabe bleibt immer hell, damit sie sich gut druckt.</p></details>
+        <details><summary>Wie teile ich den Kalender mit anderen?</summary><p>Unter Einstellungen → „📣 Weitersagen und Einführung“ → „App teilen“. Dein Gerät bietet dann die üblichen Wege an. Wo das nicht möglich ist, wird der Link in die Zwischenablage kopiert. Die Einführung von Anfang an siehst du dort über „Einführung erneut ansehen“.</p></details>
         <details><summary>Nach einem Update sieht alles gleich aus.</summary><p>Am PC einmal <b>Strg + F5</b> drücken, am Handy die App schließen und neu öffnen. Die Versionsnummer steht unten in den Einstellungen.</p></details>
         <details><summary>Was kostet Pro und wie schalte ich es frei?</summary><p>Einmalig ${PRO_PREIS}, kein Abo, keine Werbung. Freigeschaltet wird in der Android-App über Google Play. In der Web-Version ist alles kostenlos – wer mag, kann die Entwicklung dort freiwillig per PayPal unterstützen.</p></details>
         <details><summary>Kann ich die App installieren?</summary><p>Ja. In Chrome oder Edge oben in der Adresszeile auf „Installieren“ klicken, am Handy im Menü „Zum Startbildschirm hinzufügen“. Für Android gibt es außerdem die App.</p></details>
@@ -1445,6 +1474,7 @@
   }
   new MutationObserver(wrapTables).observe($('#main'), { childList: true, subtree: true });
   function render() {
+    applyTheme();
     $('#tabTools').innerHTML = '';
     renderHeader();
     document.body.dataset.tab = ui.tab;

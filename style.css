@@ -1,20 +1,20 @@
 /* Jahreskalender Web – Oberfläche */
 :root {
-  --blue: #1f4e79; --blue2: #2e6da4; --bg: #f4f6f9; --card: #fff; --ink: #1c2430; --muted: #6b7684; --line: #dde2e8;
+  --blue: #1f4e79; --blue2: #2e6da4; --bg: #f4f6f9; --card: #fff; --ink: #1c2430; --muted: #6b7684; --line: #dde2e8; --hover: #eef2f7; --hl: #fff8e1; --note: #fff7e0;
   --sat: #d6e4f5; --sun: #8eb4e3; --hol: #e6b8b7; --fer: #92d899; --danger: #c0392b;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink);
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); font-size: 15px; padding-bottom: env(safe-area-inset-bottom); }
-.btn { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; min-height: 38px; }
-.btn:hover { background: #eef2f7; }
+.btn { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; min-height: 38px; }
+.btn:hover { background: var(--hover); }
 .btn.primary { background: var(--blue2); border-color: var(--blue2); color: #fff; font-weight: 600; }
 .btn.primary:hover { background: var(--blue); }
 .btn.danger { color: var(--danger); border-color: #e7b6b0; }
 .btn.icon { padding: 4px 12px; font-size: 20px; line-height: 1; }
 .btn.sm { padding: 4px 10px; min-height: 30px; font-size: 13px; }
 .btn:disabled { opacity: .45; cursor: default; }
-select, input { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); min-height: 38px; }
+select, input { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); min-height: 38px; }
 input[type=color] { padding: 2px; width: 48px; }
 
 /* Kopf und Reiter */
@@ -31,7 +31,7 @@ input[type=color] { padding: 2px; width: 48px; }
 .top .btn.icon { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.25); }
 .top select { max-width: 190px; }
 .top .btn.primary { background: #f0b429; border-color: #f0b429; color: #1c2430; }
-.tabs { position: sticky; top: 54px; z-index: 19; display: flex; align-items: center; gap: 6px; padding: 7px 12px; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 2px 8px rgba(31,78,121,.06); overflow-x: auto; }
+.tabs { position: sticky; top: 54px; z-index: 19; display: flex; align-items: center; gap: 6px; padding: 7px 12px; background: var(--card); border-bottom: 1px solid var(--line); box-shadow: 0 2px 8px rgba(31,78,121,.06); overflow-x: auto; }
 /* Reiter als „Pillen“: der geöffnete Bereich ist blau hinterlegt und damit immer eindeutig zu erkennen */
 .tabs > button { font: inherit; font-weight: 600; border: 0; background: none; padding: 8px 18px; border-radius: 999px; cursor: pointer; color: var(--muted); white-space: nowrap; transition: background .15s, color .15s; }
 .tabs > button:hover { background: #eef3f9; color: var(--blue); }
@@ -48,14 +48,14 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .tabTools .kalTools .info { margin-right: 4px; white-space: nowrap; }
 .tabTools .seg button { padding: 5px 12px; } .tabTools .btn { padding: 5px 12px; }
 .kalTools .info { color: var(--muted); font-size: 13px; margin-right: auto; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
 .seg button { font: inherit; border: 0; background: none; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
 .seg button.on { background: var(--blue2); color: #fff; }
 .kalTitle { margin: 4px 0 6px; font-size: 20px; }
-.yearWrap { overflow-x: auto; background: #fff; border: 1px solid #000; }
+.yearWrap { overflow-x: auto; background: var(--card); border: 1px solid #000; }
 /* Kalenderkopf (Überschrift + Monatsnamen) bleibt beim Scrollen unter den Leisten stehen */
 .yStick { position: sticky; top: var(--stickTop, 96px); z-index: 15; background: var(--bg); padding-top: 4px; }
-.yHeadWrap { overflow: hidden; background: #fff; border: 1px solid #000; border-bottom: 0; }
+.yHeadWrap { overflow: hidden; background: var(--card); border: 1px solid #000; border-bottom: 0; }
 .yStick + .yearWrap { border-top: 0; }
 /* Steht der Kalenderkopf ganz oben, kein zusätzlicher Abstand: gleich wie im festgehaltenen Zustand */
 #main:has(> .yBox:first-child) { padding-top: 0; }
@@ -64,7 +64,7 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .mcol:first-child { border-left: 0; }
 .mhead { text-align: center; font-weight: 700; font-size: 15px; padding: 3px 0; border-bottom: 1px solid #000; }
 .day { position: relative; display: flex; height: 36px; border-bottom: 1px solid #c9ced4; cursor: pointer; }
-.day:hover { background: #fff8e1; }
+.day:hover { background: var(--hl); }
 .day.empty { background: #f2f2f2; cursor: default; }
 [data-d]:focus-visible { outline: 3px solid var(--blue2); outline-offset: -3px; z-index: 4; }
 @keyframes jkFlash { 0%, 60% { box-shadow: inset 0 0 0 3px #f0b429, 0 0 0 4px rgba(240,180,41,.5); } 100% { box-shadow: none; } }
@@ -100,10 +100,10 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 /* Monatsansicht */
 .monthNav { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 6px 0 10px; }
 .monthNav h2 { margin: 0; font-size: 20px; min-width: 180px; text-align: center; }
-.mlist { background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.mlist { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .mrow { display: flex; border-bottom: 1px solid var(--line); min-height: 46px; cursor: pointer; }
 .mrow.fer { box-shadow: inset -10px 0 0 var(--fer); }
-.mrow.today { background: #fff8e1; }
+.mrow.today { background: var(--hl); }
 .mrow .dn { width: 62px; flex: none; padding: 6px 8px; display: flex; flex-direction: column; }
 .mrow .dn b { font-size: 18px; } .mrow .dn span { font-size: 13px; } .mrow .dn i { font-style: normal; font-size: 11px; color: #333; }
 .mtx { flex: 1; padding: 6px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
@@ -127,10 +127,10 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .listHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
 .listHead h2 { margin: 0 auto 0 0; font-size: 19px; }
 .listHead input[type=search] { flex: 1; min-width: 160px; }
-.tbl { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 14px; }
-.tbl th { text-align: left; background: #eef2f7; padding: 8px 10px; font-weight: 600; }
+.tbl { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 14px; }
+.tbl th { text-align: left; background: var(--hover); padding: 8px 10px; font-weight: 600; }
 .tbl td { padding: 7px 10px; border-top: 1px solid var(--line); vertical-align: top; }
-.tbl.click tr[data-i]:hover td, .tbl.click td[data-y]:hover { background: #fff8e1; cursor: pointer; }
+.tbl.click tr[data-i]:hover td, .tbl.click td[data-y]:hover { background: var(--hl); cursor: pointer; }
 .tbl tr.feiertag td:last-child { color: #8a2b2b; }
 .nw { white-space: nowrap; } .r { text-align: right; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
@@ -143,7 +143,7 @@ body:not([data-tab=kalender]) main { max-width: 1000px; }
 .kpis .neg b { color: var(--danger); }
 .small { font-size: 13px; color: var(--muted); } .muted { color: var(--muted); } .info { font-size: 13px; color: var(--muted); }
 .subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-.subtabs button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 20px; padding: 6px 14px; cursor: pointer; }
+.subtabs button { font: inherit; border: 1px solid var(--line); background: var(--card); border-radius: 20px; padding: 6px 14px; cursor: pointer; }
 .subtabs button.on { background: var(--blue2); color: #fff; border-color: var(--blue2); }
 .fld { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 .fld span { font-size: 13px; font-weight: 600; }
@@ -189,15 +189,15 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
 .hero h2 { margin: 0 0 6px; font-size: 22px; } .hero p { margin: 0; font-size: 16px; opacity: .95; }
 .hTitle { margin: 22px 0 10px; font-size: 17px; color: var(--blue); }
 .feat { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.fcard { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.fcard { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .fcard .fi { font-size: 26px; display: block; margin-bottom: 4px; } .fcard b { font-size: 15px; } .fcard p { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); line-height: 1.4; }
-.steps { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 12px 38px; margin: 0; }
+.steps { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 12px 38px; margin: 0; }
 .steps li { margin: 8px 0; line-height: 1.5; } .steps .btn { margin-left: 6px; }
-.hsec details { background: #fff; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; padding: 0 14px; }
+.hsec details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; padding: 0 14px; }
 .hsec summary { cursor: pointer; font-weight: 600; padding: 11px 0; }
 .hsec details p { margin: 0 0 10px; line-height: 1.5; }
 .sw { display: inline-block; width: 14px; height: 14px; border: 1px solid #999; border-radius: 3px; vertical-align: -2px; }
-.note { background: #fff7e0; border: 1px solid #f0c95a; border-left: 5px solid #f0b429; border-radius: 10px; padding: 12px 14px; margin: 14px 0 4px; }
+.note { background: var(--note); border: 1px solid #f0c95a; border-left: 5px solid #f0b429; border-radius: 10px; padding: 12px 14px; margin: 14px 0 4px; }
 .note p { margin: 6px 0 10px; line-height: 1.5; } .note.sm { font-size: 13.5px; line-height: 1.45; margin: 12px 0 0; }
 .card .note.sm { margin: 0 0 12px; }
 .wlist { list-style: none; padding: 0; margin: 12px 0 0; line-height: 1.9; }
@@ -257,7 +257,7 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
   height: calc(100vh - var(--stickTop, 100px) - var(--stickBottom, 0px) - 20px); height: calc(100dvh - var(--stickTop, 100px) - var(--stickBottom, 0px) - 20px); }
 .sunBox > .kalTitle { margin-top: 6px; }
 .sunBox > .small { margin: 0 0 8px; }
-.sunWrap { flex: 1 1 auto; min-height: 0; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; overscroll-behavior: contain; }
+.sunWrap { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overscroll-behavior: contain; }
 .sunTab { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1240px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .sunTab th { background: #f3f6fa; padding: 4px; font-weight: 700; text-align: center; border: 1px solid #e3e7ec; }
 .sunTab thead th { position: sticky; top: 0; z-index: 2; box-shadow: 0 1px 0 #cfd6de; }
@@ -327,3 +327,14 @@ input:disabled, select:disabled, option:disabled { cursor: not-allowed; opacity:
 .tagRec { font-size: .75em; background: #e3f1e6; color: #1e6b34; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
 details.help { margin-top: 8px; } details.help p { margin: 6px 0; }
 @media (max-width: 700px) { .gsChoice { grid-template-columns: 1fr; } }
+
+/* Dunkle Darstellung (Einstellungen → Darstellung). Die Kopfzeile bleibt blau. */
+html.dark { --bg: #11161d; --card: #1b222c; --ink: #e7ebf0; --muted: #9aa6b2; --line: #34404d; --hover: #26303c; --hl: #3a3220; --note: #34301f;
+  --sat: #25354a; --sun: #3a5f8a; --hol: #5a3d3d; --fer: #2d5a3a; color-scheme: dark; }
+html.dark .note { border-color: #8a6d1f; }
+html.dark .tbl th { color: var(--ink); }
+html.dark .yearWrap, html.dark .yHeadWrap { border-color: #3a4654; }
+html.dark .day { border-bottom-color: #2c3642; } html.dark .day .dn { border-right-color: #2c3642; }
+html.dark .day.empty { background: #151a21; }
+html.dark .day .dn i, html.dark .sunTab td .st span { color: #c3ccd6; } html.dark .day .dn i.sunT { color: #a7b2be; }
+html.dark .mcol, html.dark .mhead { border-color: #3a4654; }
